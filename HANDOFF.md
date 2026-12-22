@@ -36,7 +36,11 @@ Each sprint follows: plan → test → implement → review → verify → remem
   imports were computed by a parser, so no logic was retyped.
 - Demo mode: mock store in `localStorage`, clip files in IndexedDB, a sample
   reviewer, ordinary browser downloads.
-- Vite build, 74 unit tests, 19 phone-size browser tests, name scan, lint.
+- Vite build, 89 unit tests, 29 phone-size browser tests, name scan, lint.
+- The "Diamond" design's foundation: tokens (`src/styles/tokens.css`), the two
+  font families, and six shared parts (`src/ui/parts.js`, `src/styles/parts.css`)
+  with a gallery at `parts.html`. Existing screens still use the old stylesheet;
+  they move onto the shared parts in Sprint 2.
 - GitHub Actions: test on every push, deploy `main` to Pages.
 - Self-hosted fonts and a content security policy: the page makes no request
   outside its own origin.
@@ -92,6 +96,20 @@ against the real adapter as well as the mock.
 - `eslint.config.js` turns off `no-constant-binary-expression` and
   `no-useless-assignment` for `src/`. Neither was needed in the end; remove them
   when the config is next touched.
+
+## Design rules in code
+
+- New screens use only the tokens in `src/styles/tokens.css` and the parts in
+  `src/ui/parts.js`. Classes are prefixed `cz-` and live under a `.cz` scope so
+  they cannot leak into unconverted screens.
+- The old stylesheet had its own `--ink`. It is now `--ink-old`, because the
+  design token `--ink` has a different value. Delete `--ink-old` with the last
+  old screen.
+- The focus ring is ink on light surfaces and white on ink surfaces (nav bar).
+- The design is light only. The old screens still follow the phone's dark mode.
+  Decide what a converted screen does in dark mode before Sprint 2.
+- Old screens still contain tick and arrow characters. The design allows no
+  emoji; replace them with line icons as each screen is converted.
 
 ## Working notes
 

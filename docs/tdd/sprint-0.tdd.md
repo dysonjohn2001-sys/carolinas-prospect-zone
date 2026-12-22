@@ -19,6 +19,18 @@
 | `feat: split the single-file app into modules…` | GREEN for the split | `npm test`: 73 of 74. `npm run test:e2e`: 18 of 19. The one failure in each is the CSV bug, identical on old and new. |
 | `fix: quote CSV values once` | RED → GREEN for the bug | `npm test`: 74 of 74. `npm run test:e2e`: 19 of 19. |
 
+Design foundation, added the same day after the "Diamond" design was chosen:
+
+| Commit | Stage | Evidence |
+| --- | --- | --- |
+| `test: shared parts of the Diamond design…` | RED | `parts.test.js` fails on the missing `src/ui/parts.js`; `parts.spec.js` has no page to open. |
+| `feat: Diamond design tokens, fonts and shared parts…` | GREEN | `npm test`: 89 of 89. `npm run test:e2e`: 29 of 29. |
+
+Four of the new browser tests failed on their first run because of mistakes in
+the tests, not the code: three used a locator that depended on the state being
+changed, and one compared a color as written instead of as resolved. They were
+corrected before the GREEN commit.
+
 ## Parity run
 
 The 16 shared phone flows were run against the pre-split page (served locally
@@ -55,7 +67,11 @@ from here. The three demo-mode tests apply to the new build only.
 | 17 | Weekly target; CSV and JSON exports download with the right content | `flows.spec.js` | browser |
 | 18 | Clip upload, playback after reload, review, add drill, plan workout, delete | `clips.spec.js` | browser |
 | 19 | Demo banner and neutral labels; example data on first visit only | `demo.spec.js` | browser |
-| 20 | No request leaves the site's own origin | `demo.spec.js` | browser |
+| 20 | No request leaves the site's own origin; no failed requests or console errors | `demo.spec.js` | browser |
+| 21 | Each shared part produces the expected markup and escapes its text; unsafe attribute names are refused | `parts.test.js` | unit |
+| 22 | Design tokens resolve to the design file's colors; both fonts load from the site | `parts.spec.js` | browser |
+| 23 | Every tap target is 44 px or more; no text under 12 px; no white text on Carolina blue | `parts.spec.js` | browser |
+| 24 | Chip, check row, primary button and nav bar show their states; focus rings are visible; reduce-motion is honored; 390 px fits | `parts.spec.js` | browser |
 
 ## Known gaps
 

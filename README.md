@@ -55,6 +55,9 @@ is deployed to GitHub Pages.
 | `src/video/` | On-device shrink, frame grabs, clip file addresses |
 | `src/coach/` | Review screen, result rendering, output sanitizer. No prompt text. |
 | `src/app/` | Click dispatcher |
+| `src/ui/` | Shared parts of the new "Diamond" design (header, chip, card, check row, primary button, nav bar) and their gallery |
+| `src/styles/` | `tokens.css` (design tokens and fonts), `parts.css` (shared parts), `app.css` (screens not yet converted) |
+| `parts.html` | Parts gallery: every shared part on one page |
 | `tests/unit/` | Unit tests |
 | `tests/contract/` | Store contract: the behavior any store must match |
 | `tests/e2e/` | Phone-size browser flows |
