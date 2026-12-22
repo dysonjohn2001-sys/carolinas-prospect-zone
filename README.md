@@ -1,0 +1,89 @@
+# Carolinas Prospect Zone
+
+A phone-first baseball training app for a youth team: plan and log workouts,
+keep a drill library and training-video links, set goals, see weekly progress,
+and review practice clips.
+
+**Status: Sprint 0 of 10.** The site runs in **demo mode**. Everything you enter
+stays in your own browser. There is no sign-in and no server yet.
+
+## What works today
+
+- Home, Workouts, Drills, Videos and Progress tabs, plus a simple Player view
+- Plan, start and finish a workout; quick log; weekly target and streaks
+- Drill library with search and filters
+- Training-video links with duplicate detection and batch import
+- Goals with weekly progress
+- Clip upload, playback, side-by-side compare
+- A review screen that shows a **sample** review (the AI coach arrives in Sprint 4)
+- CSV and JSON exports
+
+## Run it
+
+Requires Node 22 or newer.
+
+```bash
+npm ci
+npm run dev        # local site with live reload
+npm run build      # production build into dist/
+npm run preview    # serve the production build on http://localhost:4173
+```
+
+## Test it
+
+```bash
+npm run lint         # includes no-undef, which guards the module split
+npm run scan:names   # fails if a denied name appears in any file
+npm test             # unit tests (Vitest)
+npx playwright install chromium   # once
+npm run test:e2e     # phone-size browser tests against the production build
+npm run check        # all of the above, in order
+```
+
+Every push runs the same checks in GitHub Actions. A push to `main` that passes
+is deployed to GitHub Pages.
+
+## Layout
+
+| Path | Holds |
+| --- | --- |
+| `index.html` | Page shell, navigation, sheet container |
+| `src/main.js` | Start-up |
+| `src/core/` | Dates, escaping, link parsing, stats, CSV, sheets, forms |
+| `src/store/` | Service slots, mock store, pending-write queue, demo services |
+| `src/views/` | Home, workouts, drills, videos, progress, player and their editors |
+| `src/video/` | On-device shrink, frame grabs, clip file addresses |
+| `src/coach/` | Review screen, result rendering, output sanitizer. No prompt text. |
+| `src/app/` | Click dispatcher |
+| `tests/unit/` | Unit tests |
+| `tests/contract/` | Store contract: the behavior any store must match |
+| `tests/e2e/` | Phone-size browser flows |
+| `scripts/` | Name scan |
+| `docs/plans/` | Sprint plans |
+
+## Rules for this repository
+
+This repository is public and the app is used by children's families.
+
+1. **No personal data, ever.** No player, parent or team names, no ages, no
+   photos or clips of real players, no rosters, no stats exports. The name scan
+   enforces part of this; the rest is on whoever commits.
+2. **No secrets.** Keys for storage or AI live only in server-side secrets.
+3. **No backups or exports.** They hold real data. `.gitignore` blocks the
+   usual file names; do not work around it.
+4. **Escape everything shown on screen** with `esc()`, allow only `https` links
+   through `safeHref()`, and pass AI output through `cleanResult()`.
+5. **Tests first.** Add or change a test before the code.
+
+To add a name to the scan's deny-list without writing it down in the repository:
+
+```bash
+printf 'the name\n' | node scripts/name-scan.mjs --add
+```
+
+See [HANDOFF.md](HANDOFF.md) for current goals, past failures and fixes, and
+[docs/plans/sprint-0.plan.md](docs/plans/sprint-0.plan.md) for the sprint plan.
+
+## License
+
+No license is granted. All rights reserved by the repository owner.
