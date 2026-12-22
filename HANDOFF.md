@@ -16,7 +16,7 @@ Last updated: 2026-12-22 (end of Sprint 0)
 
 | Sprint | Goal | Status |
 | --- | --- | --- |
-| 0 | Repository and deploy | Built and green in CI; first Pages deploy waits on the repository's Pages setting |
+| 0 | Repository and deploy | Done. Live on GitHub Pages since 2026-12-22 |
 | 1 | Backend and sign-in | Next |
 | 2 | Migration and cutover | |
 | 3 | Video up to 700 MB | |
