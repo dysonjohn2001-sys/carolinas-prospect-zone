@@ -18,7 +18,7 @@ export function settingsSheet(){
  <div class="sec"><h2>Export</h2></div>
  <button class="btn w" data-x="wcsv">Workout records (.csv)</button><button class="btn w" style="margin-top:8px" data-x="vcsv">Video library with URLs & notes (.csv)</button><button class="btn w" style="margin-top:8px" data-x="all">Full backup (.json)</button>
  <div class="sec"><h2>Privacy</h2></div><p class="small">This is demo mode. Everything you enter stays in this browser on this device and is not sent anywhere. Clearing this site's data erases it. Sign-in and shared team storage come in a later release.</p>
- <p class="small muted">Dates use Eastern Time (America/New_York). Saves are confirmed by the server before you see "Saved ✓".</p>`);
+ <p class="small muted">Dates use Eastern Time (America/New_York). You see "Saved ✓" only after a save is confirmed.</p>`);
  $('[data-chips=tgt]',sh.body).addEventListener('click',async()=>{await new Promise(r=>setTimeout(r));const n=+getChip(sh.body,'tgt');const cur=S.meta.get('settings')||{};const doc={...cur,weeklyTarget:n,updatedAt:nowISO()};delete doc.id;await save('meta','settings',doc,'Target set to '+n+' a week')});
  sh.body.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(!x)return;
   if(x.dataset.x==='wcsv')exportFile(`baseball-lab-workouts-${stamp}.csv`,workoutsCSV());

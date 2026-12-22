@@ -13,17 +13,28 @@ test.describe('demo mode', () => {
     await expect(page.locator('#demo')).toContainText('this browser');
   });
 
-  test('makes no request outside its own origin', async ({ page, baseURL }) => {
+  test('makes no request outside its own origin and loads without errors', async ({ page, baseURL }) => {
     const origin = new URL(baseURL).origin;
     const outside = [];
+    const failed = [];
+    const errors = [];
     page.on('request', (r) => {
       const u = r.url();
       if (!u.startsWith(origin) && !u.startsWith('blob:') && !u.startsWith('data:')) outside.push(u);
+    });
+    page.on('response', (r) => {
+      if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`);
+    });
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
     });
     await openApp(page);
     for (const t of ['workouts', 'drills', 'videos', 'progress', 'home']) await tab(page, t).click();
     await page.waitForLoadState('networkidle');
     expect(outside).toEqual([]);
+    expect(failed).toEqual([]);
+    expect(errors).toEqual([]);
   });
 
   test.describe('first visit', () => {
