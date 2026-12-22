@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.local
+.DS_Store
+
+# Backups and exports hold real data. They never belong in this repository.
+*-backup-*.json
+*.backup.json
+backups/
+exports/
+.env
+.env.*

@@ -1,0 +1,30 @@
+{
+  "name": "carolinas-prospect-zone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Phone-first baseball training app: workouts, drills, training videos, goals, progress and clip review.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "scan:names": "node scripts/name-scan.mjs",
+    "check": "npm run lint && npm run scan:names && npm run test && npm run build && npm run test:e2e"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@playwright/test": "^1.66.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
