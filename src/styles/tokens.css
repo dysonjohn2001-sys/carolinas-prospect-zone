@@ -1,0 +1,48 @@
+/*
+ * Design tokens for the "Diamond" design. Every color, font, radius and gap in
+ * new screens comes from here. No raw hex values in feature code.
+ *
+ * Fonts are served from the app itself, in the six weights the design uses.
+ */
+@import '@fontsource/fredoka/latin-500.css';
+@import '@fontsource/fredoka/latin-600.css';
+@import '@fontsource/fredoka/latin-700.css';
+@import '@fontsource/nunito/latin-600.css';
+@import '@fontsource/nunito/latin-700.css';
+@import '@fontsource/nunito/latin-800.css';
+
+:root {
+  /* color */
+  --ink: #13294B;          /* navy: text, outlines, nav bar */
+  --sky: #E8F2FA;          /* page background */
+  --blue: #7BAFD4;         /* Carolina blue: hero panel, active tab, done marks in tables */
+  --blue-soft: #A9CDE8;    /* infield fill */
+  --blue-done: #D5E6F3;    /* finished drill row */
+  --gold: #F5B942;         /* the runner, done ticks, warnings, the newest bar */
+  --gold-soft: #FDF1D6;    /* "one thing to fix" panel */
+  --paper: #FFFFFF;        /* cards, open rows, text on ink */
+  --text-soft: #3F4F63;    /* secondary text */
+  --link: #1D5C8C;         /* small labels and links on sky or white */
+  --amber-text: #5C3D00;   /* label text on gold-soft */
+  --line-open: #6B7C90;    /* outline of a not-done mark */
+
+  /* type */
+  --font-display: "Fredoka", system-ui, sans-serif;
+  --font-body: "Nunito", system-ui, sans-serif;
+
+  /* shape */
+  --outline: 3px solid var(--ink);
+  --r-panel: 28px;     /* hero panel */
+  --r-nav: 26px;       /* nav bar */
+  --r-card: 22px;      /* cards */
+  --r-nav-item: 20px;  /* places inside the nav bar */
+  --r-row: 18px;       /* drill rows, primary buttons */
+  --r-chip: 16px;      /* chips, toggles */
+  --r-pill: 999px;     /* tags, round marks */
+
+  /* space */
+  --pad-page: 18px;
+  --gap: 12px;         /* between cards */
+  --gap-tight: 6px;    /* between rows in a list */
+  --pad-card: 14px 16px;
+}

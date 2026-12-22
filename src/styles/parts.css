@@ -1,0 +1,225 @@
+/*
+ * Shared parts of the "Diamond" design: header, chip, card, check row, primary
+ * button, nav bar. Everything is under the .cz scope so it cannot leak into
+ * screens that have not been converted yet. Uses tokens only.
+ *
+ * Text on Carolina blue is always ink. There is no red. Nothing is under 12px.
+ */
+.cz {
+  color-scheme: light;
+  background: var(--sky);
+  color: var(--ink);
+  font: 700 15px/1.45 var(--font-body);
+}
+.cz,
+.cz * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.cz h1,
+.cz h2,
+.cz h3,
+.cz p {
+  margin: 0;
+}
+
+/* Focus: a 3px ring, 2px away. Ink on light surfaces, white on ink surfaces. */
+.cz :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.cz-nav :focus-visible,
+.cz-on-ink :focus-visible {
+  outline-color: var(--paper);
+}
+
+/* Page column: one column, centered and capped on wide screens, clear of the floating nav bar. */
+.cz-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 var(--pad-page) 104px;
+}
+.cz-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-tight);
+}
+
+/* The only uppercase in the app. */
+.cz-label {
+  font: 800 12px/1.3 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--link);
+}
+.cz-caption {
+  font: 700 13px/1.35 var(--font-body);
+  color: var(--text-soft);
+}
+
+/* Header */
+.cz-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(20px + env(safe-area-inset-top)) var(--pad-page) 10px;
+}
+.cz-header h1 {
+  font: 700 30px/1.05 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.cz-header__right {
+  display: flex;
+  flex: none;
+  gap: var(--gap-tight);
+}
+
+/* Toggle / chip */
+.cz-chip {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: var(--outline);
+  border-radius: var(--r-chip);
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 15px/1.1 var(--font-display);
+  cursor: pointer;
+}
+.cz-chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Card: never put a card inside a card. */
+.cz-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--pad-card);
+  border-radius: var(--r-card);
+  background: var(--paper);
+}
+.cz-card__title {
+  font: 600 19px/1.15 var(--font-display);
+}
+
+/* Check row: the whole row is the tap target. Done is shown by the tick as well as the fill. */
+.cz-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: var(--outline);
+  border-radius: var(--r-row);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.cz-row[aria-pressed='true'] {
+  background: var(--blue-done);
+  border-color: var(--blue-done);
+}
+.cz-row__mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: var(--outline);
+  border-radius: var(--r-pill);
+  background: var(--paper);
+}
+.cz-row__mark svg {
+  opacity: 0;
+}
+.cz-row[aria-pressed='true'] .cz-row__mark {
+  background: var(--gold);
+}
+.cz-row[aria-pressed='true'] .cz-row__mark svg {
+  opacity: 1;
+}
+.cz-row__name {
+  flex: 1;
+  font: 800 16px/1.25 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.cz-row__reps {
+  flex: none;
+  font: 700 13px/1.2 var(--font-body);
+  color: var(--text-soft);
+}
+
+/* Primary button: one per card. Flips to its done look after it succeeds. */
+.cz-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 16px;
+  border: var(--outline);
+  border-radius: var(--r-row);
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 17px/1.15 var(--font-display);
+  text-align: center;
+  cursor: pointer;
+}
+.cz-btn.is-done {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Nav bar: floats over the bottom. Three or four places. */
+.cz-nav {
+  position: fixed;
+  left: 18px;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--gap-tight);
+  max-width: 444px;
+  margin: 0 auto;
+  padding: 8px;
+  border-radius: var(--r-nav);
+  background: var(--ink);
+}
+.cz-nav button {
+  min-height: 52px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-nav-item);
+  background: transparent;
+  color: var(--paper);
+  font: 600 16px/1.1 var(--font-display);
+  text-align: center;
+  cursor: pointer;
+}
+.cz-nav button[aria-current='page'] {
+  background: var(--blue);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cz,
+  .cz * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

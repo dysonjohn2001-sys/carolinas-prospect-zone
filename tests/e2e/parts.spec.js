@@ -23,19 +23,27 @@ test.describe('shared parts', () => {
   });
 
   test('tokens match the design file', async ({ page }) => {
+    /* Resolve each token through a probe element, so the check does not depend on how the build writes a color. */
     const tokens = await page.evaluate(() => {
-      const s = getComputedStyle(document.documentElement);
-      return Object.fromEntries(['--ink', '--sky', '--blue', '--blue-done', '--gold', '--paper', '--link', '--line-open'].map((k) => [k, s.getPropertyValue(k).trim().toUpperCase()]));
+      const probe = document.body.appendChild(document.createElement('i'));
+      const out = Object.fromEntries(
+        ['--ink', '--sky', '--blue', '--blue-done', '--gold', '--paper', '--link', '--line-open'].map((k) => {
+          probe.style.color = `var(${k})`;
+          return [k, getComputedStyle(probe).color];
+        }),
+      );
+      probe.remove();
+      return out;
     });
     expect(tokens).toEqual({
-      '--ink': '#13294B',
-      '--sky': '#E8F2FA',
-      '--blue': '#7BAFD4',
-      '--blue-done': '#D5E6F3',
-      '--gold': '#F5B942',
-      '--paper': '#FFFFFF',
-      '--link': '#1D5C8C',
-      '--line-open': '#6B7C90',
+      '--ink': 'rgb(19, 41, 75)',
+      '--sky': 'rgb(232, 242, 250)',
+      '--blue': 'rgb(123, 175, 212)',
+      '--blue-done': 'rgb(213, 230, 243)',
+      '--gold': 'rgb(245, 185, 66)',
+      '--paper': 'rgb(255, 255, 255)',
+      '--link': 'rgb(29, 92, 140)',
+      '--line-open': 'rgb(107, 124, 144)',
     });
     expect(await css(page.locator('.cz').first(), 'background-color')).toBe(SKY);
     expect(await css(page.locator('.cz').first(), 'color')).toBe(INK);
@@ -85,7 +93,9 @@ test.describe('shared parts', () => {
   });
 
   test('a chip is filled when selected and outlined when not', async ({ page }) => {
-    const [on, off] = [page.locator('.cz-chip[aria-pressed=true]').first(), page.locator('.cz-chip[aria-pressed=false]').first()];
+    const [on, off] = [page.locator('.cz-chip[data-mode=player]'), page.locator('.cz-chip[data-mode=coach]')];
+    await expect(on).toHaveAttribute('aria-pressed', 'true');
+    await expect(off).toHaveAttribute('aria-pressed', 'false');
     expect(await css(on, 'background-color')).toBe(INK);
     expect(await css(on, 'color')).toBe(WHITE);
     expect(await css(off, 'background-color')).toBe(WHITE);
@@ -99,7 +109,8 @@ test.describe('shared parts', () => {
   });
 
   test('a check row flips between open and done, and back, with a tick as well as color', async ({ page }) => {
-    const row = page.locator('.cz-row[aria-pressed=false]').first();
+    const row = page.locator('.cz-row[data-drill=toss]');
+    await expect(row).toHaveAttribute('aria-pressed', 'false');
     const mark = row.locator('.cz-row__mark');
     expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(52);
     expect(await css(row, 'background-color')).toBe(WHITE);
@@ -139,7 +150,8 @@ test.describe('shared parts', () => {
     const current = nav.locator('[aria-current=page]');
     expect(await css(current, 'background-color')).toBe(BLUE);
     expect(await css(current, 'color')).toBe(INK);
-    const other = nav.locator('button:not([aria-current])').first();
+    const other = nav.locator('[data-nav=watch]');
+    await expect(other).not.toHaveAttribute('aria-current', 'page');
     expect(await css(other, 'color')).toBe(WHITE);
     expect((await other.boundingBox()).height).toBeGreaterThanOrEqual(52);
 

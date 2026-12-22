@@ -21,6 +21,8 @@
     "@eslint/js": "^10.0.1",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
     "@playwright/test": "^1.66.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",

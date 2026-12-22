@@ -11,6 +11,16 @@ test.describe('demo mode', () => {
     await expect(page.locator('.mode [data-v=player]')).toHaveText('Player');
     await expect(page.locator('#demo')).toContainText('Demo');
     await expect(page.locator('#demo')).toContainText('this browser');
+
+    /* The banner is new, so it uses the chosen design's tokens: gold tag, ink text, body font. */
+    const style = await page.locator('#demo').evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { bg: s.backgroundColor, fg: s.color, font: s.fontFamily, size: parseFloat(s.fontSize) };
+    });
+    expect(style.bg).toBe('rgb(245, 185, 66)');
+    expect(style.fg).toBe('rgb(19, 41, 75)');
+    expect(style.font).toContain('Nunito');
+    expect(style.size).toBeGreaterThanOrEqual(12);
   });
 
   test('makes no request outside its own origin and loads without errors', async ({ page, baseURL }) => {
