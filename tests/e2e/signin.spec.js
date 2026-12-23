@@ -15,8 +15,10 @@ const test = base.extend({
   /* Who Google says is signing in. Set it before tapping the button. */
   google: async ({ page }, use) => {
     const who = { profile: OWNER, deny: false };
+    /* Only the sign-in address is answered. Anything else the browser asks Google for is dropped. */
     await page.route('https://accounts.google.com/**', async (route) => {
       const u = new URL(route.request().url());
+      if (u.pathname !== '/o/oauth2/v2/auth' || !u.searchParams.get('redirect_uri')) return route.abort();
       const back = new URL(u.searchParams.get('redirect_uri'));
       back.searchParams.set('state', u.searchParams.get('state'));
       if (who.deny) back.searchParams.set('error', 'access_denied');
