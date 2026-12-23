@@ -54,6 +54,11 @@ export function textLink({ label, href = '', attrs }) {
   return `<a class="cz-link" href="${esc(href)}"${attrText(attrs)}>${esc(label)}</a>`;
 }
 
+/* Small links at the foot of a screen, such as Privacy and Terms. Each one is still a 44px target. */
+export function footerLinks(items) {
+  return `<nav class="cz-foot" aria-label="About this app">${items.map((i) => textLink({ label: i.label, href: i.href })).join('')}</nav>`;
+}
+
 /* One labelled text input. The label is a real label, so tapping it focuses the input. */
 export function field({ label, name, value = '', hint = '', attrs }) {
   return `<label class="cz-field"><span class="cz-label">${esc(label)}</span><input class="cz-input" type="text" name="${esc(name)}" value="${esc(value)}"${attrText(attrs)}>${hint ? `<span class="cz-caption">${esc(hint)}</span>` : ''}</label>`;

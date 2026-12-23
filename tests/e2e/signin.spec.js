@@ -94,6 +94,29 @@ test('a visitor sees the sign-in screen and nothing else', async ({ page }) => {
   });
   expect(head).toEqual({ bg: 'rgba(0, 0, 0, 0)', fg: 'rgb(19, 41, 75)', position: 'static' });
 
+  /* The footer links sit in the page under the card, not in the old screens' fixed bottom bar, and the title shows no focus box. */
+  const foot = await page.locator('#gate nav.cz-foot').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { position: s.position, bg: s.backgroundColor, top: el.getBoundingClientRect().top };
+  });
+  expect(foot.position).toBe('static');
+  expect(foot.bg).toBe('rgba(0, 0, 0, 0)');
+  expect(foot.top).toBeLessThan(600);
+  expect(await title(page).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+
+  /* The first screen names the app and links to the privacy page and the terms. */
+  await expect(page).toHaveTitle('Carolinas Prospect Zone');
+  await expect(gate(page)).toContainText('Carolinas Prospect Zone is a private team app');
+  for (const [name, file] of [['Privacy', 'privacy'], ['Terms of service', 'service']]) {
+    const link = gate(page).getByRole('link', { name, exact: true });
+    expect(await link.getAttribute('href')).toBe('./' + file);
+    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  await gate(page).getByRole('link', { name: 'Privacy', exact: true }).click();
+  await expect(page.locator('h1')).toHaveText('Privacy');
+  await page.locator('nav.cz-foot').getByRole('link', { name: 'Open the app', exact: true }).click();
+  await expect(title(page)).toHaveText('Sign in');
+
   await demo.click();
   await expect(page.locator('#demo')).toBeVisible();
   await expect(page.locator('#sync')).toHaveText('All saved');

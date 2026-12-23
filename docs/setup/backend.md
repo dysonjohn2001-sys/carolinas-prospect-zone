@@ -56,6 +56,10 @@ that says "Sign-in is not set up yet."
 7. Open the app, press **Sign in with Google**, and sign in as the head coach.
    The first screen asks for the team name and the first player.
 
+The sign-in screen's branding asks for a privacy policy and terms of service.
+They are `privacy.html` and `service.html` in this repository, served at
+`/privacy` and `/service` under the app's address.
+
 Treat the client secret like a password: it goes into the Cloudflare field and
 nowhere else. Not into a chat, an email or this repository.
 

@@ -33,6 +33,12 @@
   outline-color: var(--paper);
 }
 
+/* A screen title that was given focus by the app, not by the person, shows no ring. It cannot be tabbed to. */
+.cz h1[tabindex='-1']:focus,
+.cz h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 /* Page column: one column, centered and capped on wide screens, clear of the floating nav bar. */
 .cz-page {
   display: flex;
@@ -242,6 +248,38 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+/* Footer links: Privacy, Terms and the like, side by side at the foot of a screen. */
+.cz-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--gap);
+  /* Stated outright, so a page that still loads the old stylesheet cannot turn it into the old bottom bar. */
+  position: static;
+  inset: auto;
+  z-index: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.cz-foot .cz-link {
+  font-size: 13px;
+}
+
+/* A page that is mostly reading: paragraphs in body type, bold in the heavier weight. */
+.cz-page--text {
+  padding-bottom: 32px;
+}
+.cz-page--text p {
+  font: 700 15px/1.5 var(--font-body);
+}
+.cz-page--text p.cz-caption {
+  font: 700 13px/1.35 var(--font-body);
+}
+.cz-page--text b {
+  font-weight: 800;
 }
 
 /* Field: a small label over a chunky input. 16px text, so a phone does not zoom in. */

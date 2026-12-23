@@ -89,6 +89,12 @@ printf 'the name\n' | node scripts/name-scan.mjs --add
 See [HANDOFF.md](HANDOFF.md) for current goals, past failures and fixes, and
 [docs/plans/](docs/plans/) for each sprint's plan.
 
+## Privacy and terms
+
+`privacy.html` and `service.html` are plain pages served at `/privacy` and
+`/service`. Keep them true: change them in the same commit as any change to
+what the app collects, stores or shares.
+
 ## Backend
 
 `api/` holds the backend: one Cloudflare Worker in front of one D1 database. It

@@ -32,7 +32,10 @@ import './app/events.js';
 const API_URL = import.meta.env.VITE_API_URL || '';
 const TEAM_MODE = !!API_URL && !new URLSearchParams(location.search).has('demo');
 
-if (TEAM_MODE) document.body.classList.add('gated');
+if (TEAM_MODE) {
+  document.body.classList.add('gated');
+  document.title = 'Carolinas Prospect Zone';
+}
 render();
 updSync();
 

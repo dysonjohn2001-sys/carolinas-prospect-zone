@@ -31,11 +31,13 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: true,
     outDir: process.env.CPZ_OUT_DIR || 'dist',
-    /* Two pages: the app, and the parts gallery for the shared design parts. */
+    /* Four pages: the app, the parts gallery, and the privacy and terms pages (served as /privacy and /service). */
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         parts: fileURLToPath(new URL('./parts.html', import.meta.url)),
+        privacy: fileURLToPath(new URL('./privacy.html', import.meta.url)),
+        service: fileURLToPath(new URL('./service.html', import.meta.url)),
       },
     },
   },
