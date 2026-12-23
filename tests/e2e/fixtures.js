@@ -43,7 +43,7 @@ export const toast = (page) => page.locator('#toast');
 export const tab = (page, name) => page.locator(`#nav [data-v="${name}"]`);
 export const chip = (scope, group, label) =>
   scope.locator(`[data-chips="${group}"]`).getByRole('button', { name: String(label), exact: true });
-export const stat = (page, i) => page.locator('#vb .stats').first().locator('.stat').nth(i);
+export const stat = (page, i) => page.locator('#vb .cz-tile').nth(i);
 
 /* Log a finished session from the Home tab. */
 export async function quickLog(page, { cat = 'Hitting', minutes = 30, note = '' } = {}) {

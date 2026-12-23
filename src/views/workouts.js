@@ -1,4 +1,5 @@
 /* Workouts tab, workout detail, editor and quick log. */
+import {ICONS} from '../ui/parts.js';
 import {CATS,EQUIP,STAT,isDone} from '../core/constants.js';
 import {addDays,fmtD,nowISO,todayStr,wkStart} from '../core/dates.js';
 import {$,$$,esc} from '../core/dom.js';
@@ -23,7 +24,7 @@ VIEWS.workouts={shell(){return `<div class="grid2" style="margin-bottom:12px"><b
   return h.length?h.map(wCard).join(''):`<div class="empty"><b>${q?'No matches':'No history yet'}</b>${q?'Try another word.':'Completed, modified and skipped sessions show up here.'}</div>`;
  }
  const ws=S.wk||wkStart(todayStr()),t=todayStr();
- return `<div class="wk"><button class="navbtn" data-act="wk" data-v="-7" aria-label="Previous week">‹</button><b>${esc(fmtD(ws,{month:'short',day:'numeric'}))} – ${esc(fmtD(addDays(ws,6),{month:'short',day:'numeric'}))}</b><button class="navbtn" data-act="wk" data-v="7" aria-label="Next week">›</button></div>
+ return `<div class="wk"><button class="navbtn" data-act="wk" data-v="-7" aria-label="Previous week">${ICONS.back}</button><b>${esc(fmtD(ws,{month:'short',day:'numeric'}))} – ${esc(fmtD(addDays(ws,6),{month:'short',day:'numeric'}))}</b><button class="navbtn" data-act="wk" data-v="7" aria-label="Next week">${ICONS.next}</button></div>
  ${ws!==wkStart(t)?'<div style="text-align:center;margin-bottom:10px"><button class="link" data-act="wk" data-v="0">Back to this week</button></div>':''}
  ${[0,1,2,3,4,5,6].map(i=>{const d=addDays(ws,i);const day=list('workouts').filter(w=>w.date===d).sort(byDate);return `<div class="dayblock ${d===t?'today':''}"><h3>${esc(fmtD(d))}${d===t?' · Today':''}</h3>${day.length?day.map(wCard).join(''):`<button class="link" data-act="wnew" data-date="${d}">+ Plan for this day</button>`}</div>`}).join('')}`;
 }};
@@ -35,7 +36,7 @@ export function workoutDetail(id){
   <h3 style="font-size:28px;margin:8px 0 2px">${esc(w.title||catLine(w)||'Workout')}</h3><div class="muted">${esc(fmtD(w.date,{weekday:'long',month:'long',day:'numeric'}))}${w.duration?' · '+esc(w.duration)+' min':''}</div>
   ${w.status==='planned'?`<div style="margin:14px 0"><button class="btn p big" data-act="start" data-id="${esc(id)}">Start workout</button></div><div class="grid2"><button class="btn w" data-act="wmark" data-v="completed" data-id="${esc(id)}">Mark completed</button><button class="btn w" data-act="wmark" data-v="skipped" data-id="${esc(id)}">Skip</button></div>`:''}
   ${kv('Categories',catLine(w))}
-  ${(w.items||[]).length?`<div class="kv"><b>Drills</b>${w.items.map(i=>`<div>${i.done?'✓ ':''}${esc(i.name)}${i.sets||i.reps?' — '+esc([i.sets&&i.sets+' sets',i.reps&&i.reps+' reps'].filter(Boolean).join(' × ')):''}</div>`).join('')}<div class="small muted">Total drill reps: ${repsOf(w)}</div></div>`:''}
+  ${(w.items||[]).length?`<div class="kv"><b>Drills</b>${w.items.map(i=>`<div>${i.done?'Done: ':''}${esc(i.name)}${i.sets||i.reps?' — '+esc([i.sets&&i.sets+' sets',i.reps&&i.reps+' reps'].filter(Boolean).join(' × ')):''}</div>`).join('')}<div class="small muted">Total drill reps: ${repsOf(w)}</div></div>`:''}
   ${kv('Pitch count',w.pitchCount)}${kv('Other throws',w.throwCount)}${kv('Equipment',(w.equip||[]).join(', '))}${kv('Coaching cues',w.cues)}${kv('Notes',w.notes)}${kv('What went well',w.reflection)}
   ${w.effort||w.confidence||w.enjoyment?kv('Ratings',[w.effort&&'Effort '+w.effort,w.confidence&&'Confidence '+w.confidence,w.enjoyment&&'Fun '+w.enjoyment].filter(Boolean).join(' · ')):''}
   ${(w.videoIds||[]).length?`<div class="kv"><b>Linked videos</b>${w.videoIds.filter(v=>S.videos.has(v)).map(v=>`<button class="link" data-act="vopen" data-id="${esc(v)}">${esc(vidTitle(v))}</button>`).join('<br>')}</div>`:''}

@@ -1,10 +1,11 @@
 /* Bottom sheets and the confirm dialog. */
+import {ICONS} from '../ui/parts.js';
 import {$,esc} from './dom.js';
 
 export const sheets=[];
 export function openSheet(title,html,o={}){
  const wrap=document.createElement('div');wrap.className='scrim';
- wrap.innerHTML=`<div class="sheet${o.full?' full':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="shead"><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Close">×</button></div><div class="sb">${html}</div></div>`;
+ wrap.innerHTML=`<div class="sheet${o.full?' full':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="shead"><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Close">${ICONS.close}</button></div><div class="sb">${html}</div></div>`;
  wrap.addEventListener('click',e=>{if(e.target===wrap&&!o.sticky)closeSheet(sh)});
  $('#sheets').appendChild(wrap);document.body.style.overflow='hidden';
  const sh={el:wrap,body:$('.sb',wrap),refresh:o.refresh,onClose:o.onClose};

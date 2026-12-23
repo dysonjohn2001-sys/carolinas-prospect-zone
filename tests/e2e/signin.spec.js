@@ -1,68 +1,8 @@
-import { test as base, expect } from '@playwright/test';
 import { quickLog, sheet, tab, toast } from './fixtures.js';
+import { API, CONTROL, OWNER, expect, freshBackend, gate, setUpTeam, signIn, signInButton, test, title } from './team.js';
 
-/*
- * The signed-in app at phone size, against the real Worker code running
- * locally. Google is a stand-in: the test decides who "signs in". The backend
- * is shared, so these tests run one at a time and each starts from empty tables.
- */
-const API = 'http://127.0.0.1:8788';
-const CONTROL = 'http://127.0.0.1:8789';
-const OWNER = { sub: 'g-owner', email: 'head.coach@example.test', name: 'Head Coach' };
-const code = (profile) => Buffer.from(JSON.stringify(profile)).toString('base64url');
-
-const test = base.extend({
-  /* Who Google says is signing in. Set it before tapping the button. */
-  google: async ({ page }, use) => {
-    const who = { profile: OWNER, deny: false };
-    /*
-     * The trip to Google never leaves this machine. The Worker's own redirect
-     * is read here, and the browser is sent straight back to the Worker's
-     * callback as Google would send it. Nothing is ever asked of Google itself.
-     */
-    await page.route(API + '/auth/google/start**', async (route) => {
-      const res = await route.fetch({ maxRedirects: 0 });
-      const go = new URL(res.headers()['location']);
-      expect(go.origin).toBe('https://accounts.google.com');
-      const back = new URL(go.searchParams.get('redirect_uri'));
-      back.searchParams.set('state', go.searchParams.get('state'));
-      if (who.deny) back.searchParams.set('error', 'access_denied');
-      else back.searchParams.set('code', code(who.profile));
-      await route.fulfill({
-        status: 200,
-        contentType: 'text/html',
-        body: `<!doctype html><meta http-equiv="refresh" content="0;url=${back.href.replace(/&/g, '&amp;')}"><title>Stand-in for Google</title>`,
-      });
-    });
-    await page.route('https://accounts.google.com/**', (route) => route.abort());
-    await use(who);
-  },
-});
-
-test.describe.configure({ mode: 'serial' });
-test.beforeEach(async ({ request }) => {
-  expect((await request.post(CONTROL + '/reset')).ok()).toBe(true);
-});
-
-const gate = (page) => page.locator('#gate');
-const title = (page) => page.locator('#gate h1');
-const signInButton = (page) => page.locator('[data-gate=signin]');
-
-async function signIn(page, google, profile) {
-  google.profile = profile;
-  await page.goto('./');
-  await signInButton(page).click();
-}
-
-async function setUpTeam(page) {
-  await expect(title(page)).toHaveText('Set up your team');
-  await page.locator('[name=teamName]').fill('Test Team');
-  await page.locator('[name=playerFirstName]').fill('Avery');
-  await page.locator('[name=playerLastInitial]').fill('a');
-  await page.locator('[data-gate=setup]').click();
-  await expect(gate(page)).toBeHidden();
-  await expect(page.locator('#sync')).toHaveText('All saved');
-}
+/* The signed-in app at phone size, against the real Worker code running locally. */
+freshBackend();
 
 test('a visitor sees the sign-in screen and nothing else', async ({ page }) => {
   const backend = [];
@@ -159,7 +99,7 @@ test('the head coach sets up the team, then adds, edits and deletes, and the dat
   /* Add. */
   await quickLog(page, { note: 'Saved to the team' });
   await expect(toast(page)).toContainText('Workout logged');
-  await expect(page.locator('.hero h2')).toHaveText('Nice work today');
+  await expect(page.locator('.todaycard h2')).toHaveText('Nice work today');
 
   /* Edit: the weekly target lives in the meta collection. */
   await page.locator('#gearBtn').click();
@@ -171,8 +111,8 @@ test('the head coach sets up the team, then adds, edits and deletes, and the dat
   /* Still there after a reload: it came back from the server, not from this page. */
   await page.reload();
   await expect(page.locator('#sync')).toHaveText('All saved');
-  await expect(page.locator('.hero h2')).toHaveText('Nice work today');
-  await expect(page.locator('#vb .stats').first().locator('.stat').first()).toContainText('1/5');
+  await expect(page.locator('.todaycard h2')).toHaveText('Nice work today');
+  await expect(page.locator('#vb .cz-tile').first()).toContainText('1/5');
   await expect(page.locator('#demo')).toBeHidden();
 
   /* Delete. */
@@ -228,20 +168,54 @@ test('a cancelled or copied sign-in signs nobody in', async ({ page, google }) =
   expect(await page.evaluate(() => localStorage.getItem('cpz-session'))).toBeNull();
 });
 
-test('with no connection it says so, and carries on when the connection is back', async ({ page, google }) => {
+test('with no connection it opens from what this phone last saw, and catches up when the connection is back', async ({ page, google }) => {
   await signIn(page, google, OWNER);
   await setUpTeam(page);
+  await quickLog(page, { note: 'Seen before the connection dropped' });
+  await expect(page.locator('#sync')).toHaveText('All saved');
+
+  await page.route(API + '/v1/**', (route) => route.abort());
+  await page.reload();
+  await expect(gate(page)).toBeHidden();
+  await expect(page.locator('#offline')).toBeVisible();
+  await expect(page.locator('#offline')).toHaveText("Offline. Your changes will send when you're back online.");
+  await tab(page, 'workouts').click();
+  await expect(page.locator('#vb')).toContainText('Hitting');
+  await expect(page.locator('#sync')).not.toHaveText('All saved');
+
+  await page.unroute(API + '/v1/**');
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('#offline')).toBeHidden();
+  await expect(page.locator('#sync')).toHaveText('All saved');
+});
+
+test('a phone that has never opened this account says it cannot connect', async ({ page, google }) => {
+  await signIn(page, google, OWNER);
+  await setUpTeam(page);
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k === 'cpz-me' || k.startsWith('cpz-seen:')).forEach((k) => localStorage.removeItem(k)));
 
   await page.route(API + '/v1/me', (route) => route.abort());
   await page.reload();
   await expect(title(page)).toHaveText("Can't connect");
-  await expect(page.locator('.cz-strip')).toContainText('Offline');
+  await expect(page.locator('#gate .cz-strip')).toContainText('Offline');
   await expect(page.locator('.cz-notice')).toBeVisible();
 
   await page.unroute(API + '/v1/me');
   await page.locator('[data-gate=retry]').click();
   await expect(gate(page)).toBeHidden();
   await expect(page.locator('#sync')).toHaveText('All saved');
+});
+
+test('signing out leaves nothing about the account on the phone', async ({ page, google }) => {
+  await signIn(page, google, OWNER);
+  await setUpTeam(page);
+  await quickLog(page);
+  await expect(page.locator('#sync')).toHaveText('All saved');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k === 'cpz-me' || k.startsWith('cpz-seen:')).length)).toBeGreaterThan(1);
+  await page.locator('#gearBtn').click();
+  await sheet(page).locator('[data-x=signout]').click();
+  await expect(title(page)).toHaveText('Sign in');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /^cpz-(me|seen|session)/.test(k)))).toEqual([]);
 });
 
 test('an ended session returns to the sign-in screen', async ({ page, google, request }) => {

@@ -4,26 +4,25 @@ Read this before starting any task. Update it at the end of every task.
 
 This file is public. Keep it to engineering facts. No names, no personal context.
 
-Last updated: 2026-12-23 (Sprint 1 merged and deployed; Google sign-in client set up; privacy and terms pages added)
+Last updated: 2026-12-23 (Sprint 2 built: backup import, Diamond screens, install and offline shell)
 
 ## Current goals
 
 1. Take the single-family training app to a team app in ten one-week sprints.
 2. Keep the site deployable after every sprint.
-3. **Sprint 1, backend and sign-in, is built and deployed.** One step is left
-   and only the account owner can do it: create the Google sign-in client and
-   add its two values to the Worker ([docs/setup/backend.md](docs/setup/backend.md)).
-   Then the last acceptance check can run: the head coach signs in on a phone and
-   adds, edits and deletes in every tab.
-4. Next up: Sprint 2, migration and cutover.
+3. **Sprint 2, migration and cutover, is built** (branch `sprint-2`). Left for
+   the head coach, on a phone: set up the team, bring in the old backup from
+   Settings, and run the checklist at the end of
+   [docs/tdd/sprint-2.tdd.md](docs/tdd/sprint-2.tdd.md).
+4. Next up: Sprint 3, video up to 700 MB.
 
 ## Sprint status
 
 | Sprint | Goal | Status |
 | --- | --- | --- |
 | 0 | Repository and deploy | Done. Live on GitHub Pages since 2026-12-22 |
-| 1 | Backend and sign-in | Built and deployed 2026-12-23. Waiting on the Google sign-in client for the live check |
-| 2 | Migration and cutover | |
+| 1 | Backend and sign-in | Done. Merged and deployed 2026-12-23 |
+| 2 | Migration and cutover | Built 2026-12-23. Waiting on the phone checklist |
 | 3 | Video up to 700 MB | |
 | 4 | AI coach on the server | |
 | 5 | Team, roles and brand | |
@@ -110,6 +109,37 @@ database `cpz-dev`. The first deploy was made through the Cloudflare API from
 the build session; later deploys run from the `deploy-api` job once the
 repository has the two Cloudflare secrets.
 
+## What Sprint 2 shipped
+
+Plan: [docs/plans/sprint-2.plan.md](docs/plans/sprint-2.plan.md). Evidence:
+[docs/tdd/sprint-2.tdd.md](docs/tdd/sprint-2.tdd.md).
+
+- **Backup import.** `src/core/backup.js` reads and maps the old app's full
+  backup (pure, unit-tested); `src/views/import.js` is the "Bring in a backup"
+  sheet under Settings for coaches. It sends each record through the existing
+  document route and then counts what the server holds. Ids are kept, so a
+  second run replaces and never doubles. No Worker change.
+- **Every screen is in the Diamond design.** `src/styles/app.css` was rewritten
+  from the tokens (no raw colors, no red, light only); the old class names stay
+  in the markup. The header and nav bar in `index.html` are the shared parts.
+  Today and Player mode are built from parts: hero panel, diamond, check rows,
+  stat tiles. New parts in `src/ui/parts.js`: `diamond`, `heroPanel`,
+  `statTile`, `tag`, `strip`, `iconButton`, `ICONS`.
+- **The diamond.** `src/core/diamond.js`: `runnerStop` (where the runner
+  stands), `todayProgress` (what counts today) and `tickItem` (ticking the last
+  drill finishes the workout; unticking takes that back).
+- **The bar has five places.** The head coach chose to keep five tabs until the
+  Sprint 5 navigation map. `navBar()` still refuses a fifth place; the page
+  shell carries the exception as the class `cz-nav--five`.
+- **Install and offline.** `public/manifest.webmanifest`, icons drawn by
+  `scripts/make-icons.mjs`, and a service worker written at build time from
+  `src/sw.js` with the list of built files. It serves only the site's own
+  files. The store adapter keeps each collection's last answer on the device
+  (`src/store/last-seen.js`), keyed by team and player, and the last "who am I"
+  answer is kept under `cpz-me`. Sign-out and an ended session clear both.
+- Exports are named `prospect-zone-…`. The page title is the app's name in
+  both modes.
+
 ## Past failures, fixes, and how to avoid a repeat
 
 | What went wrong | Fix applied | Do this going forward |
@@ -129,6 +159,11 @@ repository has the two Cloudflare secrets.
 | Miniflare 5 changed its options; the examples in its own README no longer validate. | The harness passes the old shape through `convertV4MiniflareOptions` and lists the Worker's modules by path. | Pin `miniflare` and `wrangler` exactly, and probe a tool in a scratch folder before writing tests on it. |
 | The signed-in phone tests stood in for Google by intercepting requests to Google's address. That passed in the build session, which cannot reach Google, and failed in CI, where the browser followed the Worker's redirect to the real Google. | The test now intercepts the Worker's own `/auth/google/start`, reads its redirect, and returns the browser to the callback. Any request to Google is dropped. | A test double must not depend on the network being unreachable. Run new browser tests in CI on a branch before calling them done. |
 | Vite 8 refuses a second `vite preview` for the same project. | The preview scripts pass `--bypass-lock`. | |
+| The service worker saved every file and still served none of the scripts or styles offline. A page asks for its scripts with an `Origin` header, the saved copies were fetched without one, and the cache honors the server's `Vary` header. Only a phone test with the network really off showed it. | The worker matches saved files by address alone (`ignoreVary`). | Test an offline feature with the network off, then look at which requests failed. A list of cached files proves nothing about whether they are served. |
+| The current tab was never marked: the old code set `aria-current=""`, so no style or screen reader saw it. Hidden for two sprints because the old stylesheet matched the bare attribute. | `render()` sets `aria-current="page"` or removes it. The design test checks the current place's resolved colors. | Assert the attribute's value, not its presence. |
+| Short chips ("1" to "7") came out 40px wide: the shared reset `.cz * { min-width: 0 }` loads after the app's styles and has the same weight as `.chip`. | The chip rule is `.cz .chip`. The design test measures every tap target on every screen. | A rule that must beat the shared reset needs two classes. |
+| A class name on a new card (`today`) collided with the week strip's `.dot.today`. | Renamed to `todaycard`. | Search the stylesheet for a class name before using it. |
+| With a device copy, "no connection" stopped meaning "Can't connect": a phone that has seen the account now opens from its copy. One old test described the old behavior. | Rewritten as two tests: a phone that has seen the account, and one that has not. | When a sprint changes what a state means, rewrite its test in the plan step, not when it fails. |
 | `eslint.config.js` cannot be edited in the build session, and it had no entry for Worker code or `.mjs` test files. | Worker files declare their globals in a comment; the test server is a `.js` file. | Fold both into the lint config the next time it can be edited. |
 
 ## Privacy page and terms of service (2026-12-23)
@@ -146,6 +181,23 @@ repository has the two Cloudflare secrets.
 - They name no person and give no email address; contact goes through the head
   coach and the support address Google shows.
 - Tests: `tests/e2e/pages.spec.js`, and the first test in `tests/e2e/signin.spec.js`.
+
+## Known limits of Sprint 2
+
+- Clip files do not come over in the import: a backup holds records, not files.
+  A clip with notes or a review comes over without its file; one with neither
+  is left out and counted on the import screen. Files arrive with Sprint 3.
+- Player mode still shows milestone tiles ("5 workouts", "2 weeks on plan").
+  The design allows no badges or streaks; they are drawn as plain tiles for
+  now. Decide in Sprint 5 whether they stay.
+- The new parts (hero panel, diamond, stat tile, tag, strip, icon button, and
+  the four from Sprint 1) are not on the gallery page yet.
+- Offline, the app shows what this device last saw and queues saves. It does
+  not merge: if two devices change the same record, the later save wins.
+- The browser's "install" prompt is not offered in the app; on an iPhone it is
+  Share, then Add to Home Screen.
+- `tests/e2e/cutover.spec.js` saves a picture of every screen when
+  `CPZ_SHOTS=<folder>` is set. Look at them before review.
 
 ## Known limits of Sprint 1
 
@@ -201,10 +253,12 @@ repository has the two Cloudflare secrets.
 - The phone tests need the two test builds first: `npm run build:demo` and
   `npm run build:team`. `npm run check` does it all in order.
 - Ports used by the tests: 4173 (demo build), 4174 (signed-in build), 8788 (local
-  Worker), 8789 (test-only reset and seed commands).
+  Worker), 8789 (test-only reset, seed and count commands).
+- The signed-in test files share one backend, so that project runs one file at a
+  time (`workers: 1` on `phone-team`). Shared steps are in `tests/e2e/team.js`.
 - `miniflare` and `wrangler` are pinned to exact versions. Miniflare decides
   which compatibility dates the local Worker can use.
-- localStorage keys: `cpz-demo-db`, `cpz-pend` (demo), `cpz-pend:<team>:<player>` (signed in), `cpz-session`, `cpz-mode`, `cpz-live`. sessionStorage: `cpz-verifier`, `cpz-invite`.
+- localStorage keys: `cpz-demo-db`, `cpz-pend` (demo), `cpz-pend:<team>:<player>` (signed in), `cpz-session`, `cpz-me`, `cpz-seen:<team>:<player>:<collection path>`, `cpz-mode`, `cpz-live`. sessionStorage: `cpz-verifier`, `cpz-invite`.
 
 ## Process change carried into Sprint 1
 
@@ -218,3 +272,10 @@ rules were each removed in turn (guardian check, team check, access check,
 verifier, verified email, session expiry, return address, owner-only set-up) and
 the suite failed every time. Do the same for the import's count and mapping
 checks in Sprint 2.
+
+## Process change carried into Sprint 3
+
+Test the failure, not the set-up. The offline shell had a passing check that
+its files were saved and still served none of them. For uploads: cut the
+connection in the middle and watch what the app does next, do not only check
+that parts were recorded.

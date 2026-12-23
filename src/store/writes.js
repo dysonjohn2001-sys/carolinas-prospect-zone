@@ -8,18 +8,18 @@ import {schedule} from '../views/render.js';
 
 function writeRaw(coll,id,data){return data===null?db.collection(P(coll)).doc(id).delete():db.collection(P(coll)).doc(id).set(data)}
 export async function save(coll,id,data,msg='Saved'){
- if(!db){toast('Not saved — storage isn\'t connected yet.','err');return false}
+ if(!db){toast('Not saved yet. Storage isn\'t connected.','err');return false}
  pend[id]={coll,data,state:'saving',at:Date.now()};savePend();updSync();
  const p=writeRaw(coll,id,data).then(()=>{delete pend[id];savePend();updSync();return true});
  let r;
  try{r=await Promise.race([p,new Promise(res=>setTimeout(()=>res('slow'),12000))])}
- catch(e){pend[id].state='failed';pend[id].err=errMsg(e);savePend();updSync();toast('Not saved: '+errMsg(e)+'. Tap the red badge to retry.','err');return false}
+ catch(e){pend[id].state='failed';pend[id].err=errMsg(e);savePend();updSync();toast('Not saved yet: '+errMsg(e)+'. Tap the status badge to retry.','err');return false}
  if(r==='slow'){
   toast('Not confirmed yet — no connection? It\'s marked pending and will keep trying.','warn');
-  p.then(()=>toast(msg+' (confirmed)')).catch(e=>{if(pend[id]){pend[id].state='failed';pend[id].err=errMsg(e);savePend();updSync()}toast('A pending save failed. Tap the red badge to retry.','err')});
+  p.then(()=>toast((msg||'Saved')+' (confirmed)')).catch(e=>{if(pend[id]){pend[id].state='failed';pend[id].err=errMsg(e);savePend();updSync()}toast('A pending save failed. Tap the status badge to retry.','err')});
   return 'pending';
  }
- toast(msg+' ✓');return true;
+ if(msg)toast(msg);return true;
 }
 export async function remove(coll,id,msg='Deleted'){return save(coll,id,null,msg)}
 export async function retryPend(){

@@ -35,16 +35,16 @@ export function clipEditor(src,o={}){
  if(isNew){const sw=()=>{const s=getChip(f,'src');$('#up',f).style.display=s==='upload'?'block':'none';$('#lk',f).style.display=s==='link'?'block':'none'};sw();$('[data-chips=src]',f).addEventListener('click',()=>setTimeout(sw));
   const fi=$('[name=file]',f),bx=$('#big',f);
   fi.addEventListener('change',()=>{big=null;if(purl){URL.revokeObjectURL(purl);purl=null}bx.innerHTML='';const file=fi.files[0];if(!file)return;
-   if(file.size>MAX_PICK){bx.innerHTML=`<p class="small" style="color:var(--err)">That file is ${esc(mb(file.size))}. The limit is 700 MB. Trim it in your Photos app first.</p>`;return}
+   if(file.size>MAX_PICK){bx.innerHTML=`<p class="small" style="color:var(--amber-text)">That file is ${esc(mb(file.size))}. The limit is 700 MB. Trim it in your Photos app first.</p>`;return}
    const img=/^image\//.test(file.type);
    if(file.size<=STORE_MAX){bx.innerHTML=`<p class="small muted">${esc(mb(file.size))} — uploads as is.</p>`;return}
-   if(img){bx.innerHTML=`<p class="small" style="color:var(--err)">Photos must be under 32 MB.</p>`;return}
+   if(img){bx.innerHTML=`<p class="small" style="color:var(--amber-text)">Photos must be under 32 MB.</p>`;return}
    purl=URL.createObjectURL(file);big={s:0,e:null,dur:null};
    bx.innerHTML=`<div class="card" style="margin-top:8px"><div class="small"><b>${esc(mb(file.size))}</b> is over the 32 MB storage limit, so the app will shrink it on this phone before uploading: 720p, no sound. Pick the part to keep (up to 3 minutes). For a video coach review, one swing or play is best.</div><div class="clip" style="margin-top:8px"><video id="bv" controls playsinline muted preload="metadata" src="${purl}"></video></div><div class="grid2" style="margin-top:8px"><button type="button" class="btn w" data-bm="s">Mark start</button><button type="button" class="btn w" data-bm="e">Mark end</button></div><div id="bk" class="small" style="margin-top:6px">Reading the video…</div></div>`;
    const bv=$('#bv',bx),bk=$('#bk',bx);
-   const show=()=>{const e=big.e??Math.min(big.dur||0,big.s+MAX_KEEP);const len=e-big.s;bk.innerHTML=`Keeping ${esc(fmtSecs(big.s))} → ${esc(fmtSecs(e))} (${esc(fmtSecs(len))})${len>MAX_KEEP+.5?' — <b style="color:var(--err)">too long, mark 3 minutes or less</b>':''}. Shrinking takes about as long as the part you keep.`};
+   const show=()=>{const e=big.e??Math.min(big.dur||0,big.s+MAX_KEEP);const len=e-big.s;bk.innerHTML=`Keeping ${esc(fmtSecs(big.s))} → ${esc(fmtSecs(e))} (${esc(fmtSecs(len))})${len>MAX_KEEP+.5?' — <b style="color:var(--amber-text)">too long, mark 3 minutes or less</b>':''}. Shrinking takes about as long as the part you keep.`};
    bv.addEventListener('loadedmetadata',()=>{big.dur=bv.duration;show()},{once:true});
-   bv.addEventListener('error',()=>{bk.innerHTML='<span style="color:var(--err)">This browser can\'t read that video. On iPhone, set Settings → Camera → Formats → Most Compatible, or trim it in Photos.</span>'},{once:true});
+   bv.addEventListener('error',()=>{bk.innerHTML='<span style="color:var(--amber-text)">This browser can\'t read that video. On iPhone, set Settings → Camera → Formats → Most Compatible, or trim it in Photos.</span>'},{once:true});
    bx.onclick=e=>{const m=e.target.closest('[data-bm]');if(!m)return;const t=bv.currentTime;if(m.dataset.bm==='s'){big.s=t;if(big.e!=null&&big.e<=t)big.e=null}else{if(t<=big.s){toast('The end must be after the start.','warn');return}big.e=t}show()};
   });
  }

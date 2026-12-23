@@ -7,6 +7,11 @@
  *   store.collection(path).onSnapshot(cb, err) -> unsubscribe function
  *   store.refresh()                            -> fetch every watched collection again
  *
+ * With a `cache` (src/store/last-seen.js) the last answer for each collection
+ * is kept on the device. A listener with no connection gets that copy, marked
+ * `fromCache`, and the server's answer replaces it when the connection is back.
+ * `onOffline(true|false)` says when the network failed or answered again.
+ *
  * `request(method, path, body)` does the talking and rejects with an Error
  * that has a `status` when the server answered, and none when the network
  * failed. `resolve(path)` turns a collection path into the server's path.
@@ -16,13 +21,13 @@
  * tests/contract/store-contract.js states the behavior; tests/api/store.test.js
  * runs it against the real Worker code.
  */
-export function createApiStore({ request, resolve = (path) => path, onAuthLost = () => {}, retryMs = 2000 } = {}) {
+export function createApiStore({ request, resolve = (path) => path, onAuthLost = () => {}, onOffline = () => {}, cache = null, retryMs = 2000 } = {}) {
   const colls = new Map();
   const copy = (v) => JSON.parse(JSON.stringify(v));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function entry(path) {
-    if (!colls.has(path)) colls.set(path, { subs: new Set(), docs: null, stamps: new Map(), queue: Promise.resolve() });
+    if (!colls.has(path)) colls.set(path, { subs: new Set(), docs: null, stamps: new Map(), fromCache: false, queue: Promise.resolve() });
     return colls.get(path);
   }
 
@@ -35,7 +40,7 @@ export function createApiStore({ request, resolve = (path) => path, onAuthLost =
 
   const snapshot = (e) => ({
     docs: [...e.docs].map(([id, d]) => ({ id, exists: true, data: () => copy(d) })),
-    metadata: { fromCache: false },
+    metadata: { fromCache: e.fromCache },
   });
 
   function tell(e, subs) {
@@ -47,6 +52,16 @@ export function createApiStore({ request, resolve = (path) => path, onAuthLost =
   }
 
   const signature = (e) => JSON.stringify([...e.stamps].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
+  /* Keep the device's copy in step with what the server has confirmed. */
+  function remember(path, e) {
+    if (cache && e.docs && !e.fromCache) cache.set(path, [...e.docs].map(([id, data]) => ({ id, data, updatedAt: e.stamps.get(id) })));
+  }
+
+  function fill(e, docs) {
+    e.docs = new Map(docs.map((d) => [d.id, d.data]));
+    e.stamps = new Map(docs.map((d) => [d.id, d.updatedAt]));
+  }
 
   function refused(err) {
     if (err && err.status === 401) onAuthLost(err);
@@ -72,17 +87,30 @@ export function createApiStore({ request, resolve = (path) => path, onAuthLost =
           for (const s of sub ? [sub] : [...e.subs]) if (s.err) s.err(err);
           return;
         }
+        onOffline(true);
         if (!sub) return;
+        /* No connection: show the last answer this device saw, and keep trying. */
+        if (!e.docs && cache) {
+          const seen = cache.get(path);
+          if (seen) {
+            fill(e, seen);
+            e.fromCache = true;
+            tell(e, [sub]);
+          }
+        }
         await sleep(wait);
         wait = Math.min(wait * 2, 30000);
         continue;
       }
-      const before = e.docs ? signature(e) : null;
-      e.docs = new Map(res.docs.map((d) => [d.id, d.data]));
-      e.stamps = new Map(res.docs.map((d) => [d.id, d.updatedAt]));
+      onOffline(false);
+      const before = e.docs && !e.fromCache ? signature(e) : null;
+      const firstFor = e.fromCache ? null : sub;
+      fill(e, res.docs);
+      e.fromCache = false;
+      remember(path, e);
       const changed = before !== signature(e);
       /* A new listener always gets its first snapshot; the others only hear about a change. */
-      tell(e, changed ? e.subs : sub ? [sub] : []);
+      tell(e, changed ? e.subs : firstFor ? [firstFor] : []);
       return;
     }
   }
@@ -96,10 +124,12 @@ export function createApiStore({ request, resolve = (path) => path, onAuthLost =
       try {
         res = next === null ? await request('DELETE', target) : await request('PUT', target, { data: next });
       } catch (err) {
+        if (err && !err.status) onOffline(true);
         if (err && !err.status && !err.code) err.code = 'unavailable';
         throw refused(err);
       }
-      if (e.docs) {
+      onOffline(false);
+      if (e.docs && !e.fromCache) {
         if (next === null) {
           e.docs.delete(id);
           e.stamps.delete(id);
@@ -107,6 +137,7 @@ export function createApiStore({ request, resolve = (path) => path, onAuthLost =
           e.docs.set(id, next);
           e.stamps.set(id, res && res.updatedAt);
         }
+        remember(path, e);
         tell(e, e.subs);
       }
     });

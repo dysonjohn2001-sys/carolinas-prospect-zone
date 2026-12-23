@@ -7,12 +7,13 @@ import { defineConfig, devices } from '@playwright/test';
  *
  *   phone       the demo build: everything in the browser, no backend
  *   phone-team  the same app built with a backend address, signed in against
- *               the real Worker code running locally (tests/e2e/api-server.js)
+ *               the real Worker code running locally (tests/e2e/api-server.js).
+ *               These files share one backend, so they run one at a time.
  */
 const external = !!process.env.CPZ_BASE_URL;
 const baseURL = process.env.CPZ_BASE_URL || 'http://localhost:4173/';
 const teamURL = 'http://localhost:4174/';
-const TEAM_TESTS = /signin\.spec\.js$/;
+const TEAM_TESTS = /(signin|cutover)\.spec\.js$/;
 
 const phone = {
   ...devices['Pixel 7'],
@@ -37,7 +38,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'phone', testIgnore: TEAM_TESTS, use: phone },
-    ...(external ? [] : [{ name: 'phone-team', testMatch: TEAM_TESTS, use: { ...phone, baseURL: teamURL } }]),
+    ...(external ? [] : [{ name: 'phone-team', testMatch: TEAM_TESTS, fullyParallel: false, workers: 1, use: { ...phone, baseURL: teamURL } }]),
   ],
   webServer: external
     ? undefined
