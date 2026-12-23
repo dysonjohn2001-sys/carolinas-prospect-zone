@@ -8,12 +8,17 @@
  *   hideGate()
  */
 import { $, esc } from '../core/dom.js';
-import { card, field, header, loadingCard, noticeCard, primaryButton, textLink } from '../ui/parts.js';
+import { card, field, footerLinks, header, loadingCard, noticeCard, primaryButton, textLink } from '../ui/parts.js';
 
 let handlers = {};
 let wired = false;
 
 const page = (title, body, strip = '') => `${header({ title })}${strip}<main class="cz-page">${body}</main>`;
+/* The privacy page and the terms, linked from the first screen anyone sees. */
+const LEGAL = footerLinks([
+  { label: 'Privacy', href: './privacy' },
+  { label: 'Terms of service', href: './service' },
+]);
 const signOutLink = () => textLink({ label: 'Sign out', attrs: { 'data-gate': 'signout' } });
 
 const SCREENS = {
@@ -31,7 +36,8 @@ const SCREENS = {
             `<p class="cz-caption">Players don't sign in. A parent opens Player mode for them.</p>`,
         }) +
         textLink({ label: 'See the demo', href: '?demo' }) +
-        `<p class="cz-caption cz-center">Private team app. You need an invite from your head coach.</p>`,
+        `<p class="cz-caption cz-center">Carolinas Prospect Zone is a private team app. You need an invite from your head coach.</p>` +
+        LEGAL,
     ),
 
   setup: ({ email = '', notice = '', values = {} }) =>

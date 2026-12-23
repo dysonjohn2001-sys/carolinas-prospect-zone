@@ -4,7 +4,7 @@ Read this before starting any task. Update it at the end of every task.
 
 This file is public. Keep it to engineering facts. No names, no personal context.
 
-Last updated: 2026-12-23 (Sprint 1 built; waiting on the Google sign-in client)
+Last updated: 2026-12-23 (Sprint 1 merged and deployed; Google sign-in client set up; privacy and terms pages added)
 
 ## Current goals
 
@@ -122,6 +122,7 @@ repository has the two Cloudflare secrets.
 | The stored review field for "what to tell the player" had a personal name in its key. | Renamed to `tellPlayer`. | Sprint 2 import must map the old key to `tellPlayer`. The old key is not written in this repository; read it from the backup file. |
 | The first backend choice (Supabase) pauses free projects after a quiet week, and its keep-awake ping would itself be switched off by GitHub after 60 quiet days. | Moved to Cloudflare before any backend code was written. | Check what a free tier does when nobody uses it for a month, not only its size limits. |
 | New screens drawn with the shared parts came out with the old navy header bar: the old stylesheet styles the bare `header` element, and the part did not state its own background, color and position. | `.cz-header` now sets all three. A phone test checks the header's resolved colors. | A shared part states every property the old stylesheet sets on its element. Look at a screenshot of every new screen before review; the tests had passed. |
+| The footer links on the sign-in screen were drawn as the old fixed bottom bar, and the screen title showed a focus box on load. Same cause as the navy header: the old stylesheet styles the bare `nav` element, and the title is focused by the app. | `.cz-foot` states its position, padding, border and background; a title focused by the app shows no ring. Phone test added. | Screenshot before review, every time. Any part built on `header`, `nav` or `main` must override what the old stylesheet sets on that element until the old stylesheet is gone. |
 | A long email address ran out of its card. | Cards, notices and captions wrap long words. The phone test uses a long address. | Test new screens with the longest realistic text. |
 | The pending-save queue was one browser-wide list, so one account's unsent saves could have been sent as another's. | The queue is scoped per team and player (`scopePend`). | Anything kept in browser storage is keyed by who it belongs to. |
 | A refresh that kept retrying while offline would have held up saves on the same collection. | A refresh gives up on a network error; only a listener's first load retries. Tested. | When work is queued, decide for each kind of job whether it may wait forever. |
@@ -129,6 +130,22 @@ repository has the two Cloudflare secrets.
 | The signed-in phone tests stood in for Google by intercepting requests to Google's address. That passed in the build session, which cannot reach Google, and failed in CI, where the browser followed the Worker's redirect to the real Google. | The test now intercepts the Worker's own `/auth/google/start`, reads its redirect, and returns the browser to the callback. Any request to Google is dropped. | A test double must not depend on the network being unreachable. Run new browser tests in CI on a branch before calling them done. |
 | Vite 8 refuses a second `vite preview` for the same project. | The preview scripts pass `--bypass-lock`. | |
 | `eslint.config.js` cannot be edited in the build session, and it had no entry for Worker code or `.mjs` test files. | Worker files declare their globals in a comment; the test server is a `.js` file. | Fold both into the lint config the next time it can be edited. |
+
+## Privacy page and terms of service (2026-12-23)
+
+- `privacy.html` and `service.html`: two static pages with no script, built as
+  extra Vite inputs and served by GitHub Pages at `/privacy` and `/service`.
+  Those two addresses are registered on the Google sign-in screen, so do not
+  rename the files.
+- The sign-in screen links to both (`footerLinks` in `src/ui/parts.js`) and
+  names the app, and the page title is the app's name when there is a backend.
+- Both pages describe what the app does today. **Update them in the same task
+  as any change to what is collected, stored or shared**: video storage
+  (Sprint 3) and AI review (Sprint 4) each need a new paragraph and a new date
+  before they go live.
+- They name no person and give no email address; contact goes through the head
+  coach and the support address Google shows.
+- Tests: `tests/e2e/pages.spec.js`, and the first test in `tests/e2e/signin.spec.js`.
 
 ## Known limits of Sprint 1
 
