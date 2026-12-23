@@ -84,6 +84,14 @@ offline, set-up with an error, and loading.
 - New parts written back to UIDESIGN: text link, field, notice card, loading
   card, notice strip.
 
+## In CI
+
+The pull request's run failed twice on the signed-in phone tests before it
+passed. The stand-in for Google had intercepted requests to Google's own
+address; that worked only where Google could not be reached. The stand-in now
+intercepts the Worker's redirect instead, and the third run was green: lint,
+name scan, 143 unit and Worker tests, three builds, 36 phone tests.
+
 ## Known flake
 
 One demo phone test ("add a link, catch a duplicate, and import a batch") failed
