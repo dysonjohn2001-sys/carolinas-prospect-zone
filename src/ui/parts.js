@@ -7,7 +7,7 @@
  */
 import { esc } from '../core/dom.js';
 
-const ATTR_NAME = /^(data|aria)-[a-z][a-z0-9-]*$|^(id|name|value|title|disabled)$/;
+const ATTR_NAME = /^(data|aria)-[a-z][a-z0-9-]*$|^(id|name|value|title|disabled|maxlength|autocomplete|autocapitalize|inputmode)$/;
 
 /* Extra attributes for a part. Only data-*, aria-* and a few plain names; never event handlers. */
 function attrText(attrs = {}) {
@@ -45,6 +45,29 @@ export function checkRow({ name, reps = '', done = false, attrs }) {
 /* Says what happens ("Add drills to today"), then what happened ("Added to today"). */
 export function primaryButton({ label, doneLabel = '', done = false, attrs }) {
   return `<button type="button" class="cz-btn${done ? ' is-done' : ''}"${attrText(attrs)}>${esc(done && doneLabel ? doneLabel : label)}</button>`;
+}
+
+/* A quiet second action under a card. With `href` it is a link inside the app or to an https page. */
+export function textLink({ label, href = '', attrs }) {
+  if (!href) return `<button type="button" class="cz-link"${attrText(attrs)}>${esc(label)}</button>`;
+  if (!/^(https:\/\/|[?#]|\.\/)/.test(href)) throw new Error('A text link goes to this app or to an https address');
+  return `<a class="cz-link" href="${esc(href)}"${attrText(attrs)}>${esc(label)}</a>`;
+}
+
+/* One labelled text input. The label is a real label, so tapping it focuses the input. */
+export function field({ label, name, value = '', hint = '', attrs }) {
+  return `<label class="cz-field"><span class="cz-label">${esc(label)}</span><input class="cz-input" type="text" name="${esc(name)}" value="${esc(value)}"${attrText(attrs)}>${hint ? `<span class="cz-caption">${esc(hint)}</span>` : ''}</label>`;
+}
+
+/* Something went wrong: one sentence, and `body` holds the one button that tries again. Never red. */
+export function noticeCard({ text, body = '' }) {
+  return `<section class="cz-notice" role="alert"><p>${esc(text)}</p>${body}</section>`;
+}
+
+/* A card standing in for content that is on its way: sky blocks where the words will be. */
+export function loadingCard({ label = 'Loading', lines = 2 } = {}) {
+  const n = Math.max(1, Math.min(6, lines));
+  return `<section class="cz-card" role="status" aria-label="${esc(label)}"><span class="cz-block cz-block--title"></span>${'<span class="cz-block"></span>'.repeat(n - 1)}<span class="cz-block cz-block--short"></span></section>`;
 }
 
 /* Floating nav bar: three or four places, never more. */
