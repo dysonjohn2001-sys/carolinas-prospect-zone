@@ -24,9 +24,11 @@ Requires Node 22 or newer.
 
 ```bash
 npm ci
-npm run dev        # local site with live reload
-npm run build      # production build into dist/
-npm run preview    # serve the production build on http://localhost:4173
+npm run dev             # local site with live reload (add ?demo to the address for demo mode)
+npm run build           # production build into dist/, using the backend in app.config.json
+npm run build:demo      # demo-only build for the phone tests
+npm run build:team      # build that talks to the local test backend
+npm run preview         # serve the demo test build on http://localhost:4173
 ```
 
 ## Test it
@@ -34,9 +36,9 @@ npm run preview    # serve the production build on http://localhost:4173
 ```bash
 npm run lint         # includes no-undef, which guards the module split
 npm run scan:names   # fails if a denied name appears in any file
-npm test             # unit tests (Vitest)
+npm test             # unit tests, and the backend Worker running locally (Vitest + Miniflare)
 npx playwright install chromium   # once
-npm run test:e2e     # phone-size browser tests against the production build
+npm run test:e2e     # phone-size browser tests: demo mode, and signed in against the local backend
 npm run check        # all of the above, in order
 ```
 
@@ -85,7 +87,19 @@ printf 'the name\n' | node scripts/name-scan.mjs --add
 ```
 
 See [HANDOFF.md](HANDOFF.md) for current goals, past failures and fixes, and
-[docs/plans/sprint-0.plan.md](docs/plans/sprint-0.plan.md) for the sprint plan.
+[docs/plans/](docs/plans/) for each sprint's plan.
+
+## Backend
+
+`api/` holds the backend: one Cloudflare Worker in front of one D1 database. It
+signs adults in with Google, decides who may see which player, and stores the
+app's records. The app talks to it only when `app.config.json` names its
+address; with an empty address, or with `?demo` in the address bar, the app runs
+entirely in the browser on sample data.
+
+Set-up steps, the values the Worker needs and the free-plan limits are in
+[docs/setup/backend.md](docs/setup/backend.md). No secret is kept in this
+repository.
 
 ## License
 

@@ -1,12 +1,36 @@
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+
+/*
+ * The backend address. Empty means demo mode: the app talks to nothing.
+ * It comes from app.config.json, or from CPZ_API_URL for a test build. The
+ * address is public by nature, so it may sit in the repository.
+ */
+const config = JSON.parse(fs.readFileSync(new URL('./app.config.json', import.meta.url), 'utf8'));
+const apiUrl = String(process.env.CPZ_API_URL ?? config.apiUrl ?? '').replace(/\/+$/, '');
+const apiOrigin = apiUrl ? new URL(apiUrl).origin : '';
+process.env.VITE_API_URL = apiUrl;
+
+/* The page may talk to its own origin and, when there is a backend, to that one address. */
+const allowBackend = {
+  name: 'cpz-allow-backend',
+  transformIndexHtml(html) {
+    if (!apiOrigin) return html;
+    const before = "connect-src 'self' blob:";
+    if (!html.includes(before)) return html;
+    return html.replace(before, `${before} ${apiOrigin}`);
+  },
+};
 
 export default defineConfig({
   /* Relative paths, so the build works at any GitHub Pages address. */
   base: './',
+  plugins: [allowBackend],
   build: {
     target: 'es2022',
     sourcemap: true,
+    outDir: process.env.CPZ_OUT_DIR || 'dist',
     /* Two pages: the app, and the parts gallery for the shared design parts. */
     rollupOptions: {
       input: {
@@ -17,6 +41,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['tests/unit/**/*.test.js'],
+    include: ['tests/unit/**/*.test.js', 'tests/api/**/*.test.js'],
+    testTimeout: 20_000,
+    hookTimeout: 60_000,
   },
 });

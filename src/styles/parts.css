@@ -69,6 +69,10 @@
   max-width: 480px;
   margin: 0 auto;
   padding: calc(20px + env(safe-area-inset-top)) var(--pad-page) 10px;
+  /* Stated outright, so a page that still loads the old stylesheet cannot repaint it. */
+  position: static;
+  background: transparent;
+  color: var(--ink);
 }
 .cz-header h1 {
   font: 700 30px/1.05 var(--font-display);
@@ -95,6 +99,13 @@
 .cz-chip[aria-pressed='true'] {
   background: var(--ink);
   color: var(--paper);
+}
+
+/* Long words, such as an email address, wrap inside their box instead of running out of it. */
+.cz-card p,
+.cz-notice p,
+.cz-caption {
+  overflow-wrap: anywhere;
 }
 
 /* Card: never put a card inside a card. */
@@ -214,6 +225,85 @@
 .cz-nav button[aria-current='page'] {
   background: var(--blue);
   color: var(--ink);
+}
+
+/* Text link: a quiet second action under a card. Still a 44px target. */
+.cz-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: 800 15px/1.2 var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Field: a small label over a chunky input. 16px text, so a phone does not zoom in. */
+.cz-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-tight);
+}
+.cz-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: var(--outline);
+  border-radius: var(--r-chip);
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 16px/1.3 var(--font-body);
+}
+
+/* Notice card: something went wrong, said once, with one way forward. Never red. */
+.cz-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--pad-card);
+  border: var(--outline);
+  border-radius: var(--r-card);
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+/* Notice tag: a slim gold strip under the header. */
+.cz-strip {
+  padding: 8px 12px;
+  background: var(--gold);
+  color: var(--ink);
+  font: 800 13px/1.3 var(--font-body);
+  text-align: center;
+}
+
+/* Loading: the card in place, with sky blocks where the words will be. */
+.cz-block {
+  display: block;
+  width: 100%;
+  height: 16px;
+  border-radius: var(--r-pill);
+  background: var(--sky);
+}
+.cz-block--title {
+  width: 55%;
+  height: 22px;
+}
+.cz-block--short {
+  width: 70%;
+}
+
+.cz-center {
+  text-align: center;
+}
+.cz-btn[disabled],
+.cz-link[disabled] {
+  cursor: default;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,18 +1,31 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /*
- * Phone-size browser tests. By default they run against the production build
- * served by `vite preview`. Set CPZ_BASE_URL to point them at another host.
+ * Phone-size browser tests. By default they run against two test builds served
+ * by `vite preview` (`npm run build:demo` and `npm run build:team`). Set
+ * CPZ_BASE_URL to point the demo tests at another host.
+ *
+ *   phone       the demo build: everything in the browser, no backend
+ *   phone-team  the same app built with a backend address, signed in against
+ *               the real Worker code running locally (tests/e2e/api-server.js)
  */
 const external = !!process.env.CPZ_BASE_URL;
 const baseURL = process.env.CPZ_BASE_URL || 'http://localhost:4173/';
+const teamURL = 'http://localhost:4174/';
+const TEAM_TESTS = /signin\.spec\.js$/;
+
+const phone = {
+  ...devices['Pixel 7'],
+  ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}),
+};
+const server = (command, url) => ({ command, url, reuseExistingServer: !process.env.CI, timeout: 60_000 });
 
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: 2,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   timeout: 30_000,
   expect: { timeout: 7_000 },
@@ -23,20 +36,14 @@ export default defineConfig({
     locale: 'en-US',
   },
   projects: [
-    {
-      name: 'phone',
-      use: {
-        ...devices['Pixel 7'],
-        ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}),
-      },
-    },
+    { name: 'phone', testIgnore: TEAM_TESTS, use: phone },
+    ...(external ? [] : [{ name: 'phone-team', testMatch: TEAM_TESTS, use: { ...phone, baseURL: teamURL } }]),
   ],
   webServer: external
     ? undefined
-    : {
-        command: 'npm run preview',
-        url: baseURL,
-        reuseExistingServer: !process.env.CI,
-        timeout: 60_000,
-      },
+    : [
+        server('npm run preview', baseURL),
+        server('npm run preview:team', teamURL),
+        server('node tests/e2e/api-server.js', 'http://127.0.0.1:8788/health'),
+      ],
 });
