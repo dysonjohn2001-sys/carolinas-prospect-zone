@@ -12,6 +12,10 @@
     "enabled": true,
     "traces": { "enabled": true }
   },
+  // One private bucket for clips and backups. It has no public address.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "cpz-files-dev" }],
+  // Housekeeping once a day at 08:17 UTC (about 3 a.m. Eastern): retire old originals, clear abandoned uploads, weekly backup.
+  "triggers": { "crons": ["17 8 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

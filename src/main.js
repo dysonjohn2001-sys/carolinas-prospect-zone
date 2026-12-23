@@ -6,7 +6,7 @@ import { S } from './core/state.js';
 import { errMsg } from './core/toast.js';
 import { ls } from './core/util.js';
 import { createApiStore } from './store/api-store.js';
-import { createDemoFiles } from './store/demo-files.js';
+import { createFileStore } from './store/file-store.js';
 import { createLastSeen } from './store/last-seen.js';
 import { startDemo } from './store/demo.js';
 import { browserDownloads } from './store/downloads.js';
@@ -15,6 +15,7 @@ import { P, db, setScope, setServices } from './store/services.js';
 import { updSync } from './store/sync.js';
 import { retryPend } from './store/writes.js';
 import { hideGate, showGate } from './views/gate.js';
+import { redrawFiles } from './views/clips.js';
 import { render, schedule } from './views/render.js';
 
 /* Each view registers itself with the view registry when it loads. */
@@ -64,6 +65,13 @@ function forgetAccount() {
     /* nothing kept */
   }
   createLastSeen(localStorage, ':').clearAll();
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('cpz-upload:'))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* nothing kept */
+  }
 }
 
 /* Connect the services and listen to every collection. The screens redraw on each snapshot. */
@@ -205,12 +213,8 @@ async function teamMode() {
     if (!team) return gate('noaccess', { email: me.user.email, notice: inviteProblem });
     const player = team.players[0];
 
-    let assets = null;
-    try {
-      assets = await createDemoFiles();
-    } catch (e) {
-      console.error('Could not start clip storage on this device', e);
-    }
+    /* Clips and photos live in the team's private bucket, reached through the backend. */
+    const assets = createFileStore({ call: session.call, put: session.put, base: `v1/teams/${team.id}/players/${player.id}/files`, onChange: redrawFiles });
     setScope(`v1/teams/${team.id}/players/${player.id}/docs/`);
     scopePend(`cpz-pend:${team.id}:${player.id}`);
     const store = createApiStore({
@@ -222,7 +226,7 @@ async function teamMode() {
         location.reload();
       },
     });
-    S.account = { email: me.user.email, team: team.name, role: team.role, player: player.firstName, signOut };
+    S.account = { email: me.user.email, team: team.name, teamId: team.id, scope: `${team.id}:${player.id}`, role: team.role, player: player.firstName, signOut };
     hideGate();
     open({ db: store, assets, dl: browserDownloads, reviewer: demoReviewer });
 

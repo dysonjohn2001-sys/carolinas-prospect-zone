@@ -72,19 +72,22 @@ export function migrationStatements() {
     );
 }
 
-export async function startApi({ appUrl = APP_URL, owner = OWNER.email, port } = {}) {
+export async function startApi({ appUrl = APP_URL, owner = OWNER.email, port, env = {} } = {}) {
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       /* The entry file first, then everything it imports. */
-      modules: ['index.js', 'auth.js', 'data.js', 'util.js'].map((f) => ({ type: 'ESModule', path: path.join(root, 'api', 'src', f) })),
+      modules: ['index.js', 'auth.js', 'data.js', 'files.js', 'util.js'].map((f) => ({ type: 'ESModule', path: path.join(root, 'api', 'src', f) })),
       modulesRoot: path.join(root, 'api', 'src'),
       compatibilityDate: '2026-12-01',
       d1Databases: { DB: 'cpz-test' },
+      r2Buckets: { FILES: 'cpz-files-test' },
       bindings: {
         GOOGLE_CLIENT_ID: CLIENT_ID,
         GOOGLE_CLIENT_SECRET: CLIENT_SECRET,
         OWNER_EMAIL: owner,
         APP_URLS: appUrl,
+        /* Smaller file limits for a test, as strings like any other Worker variable. */
+        ...env,
       },
       outboundService: fakeGoogle,
       ...(port ? { port, host: '127.0.0.1' } : {}),
@@ -93,24 +96,29 @@ export async function startApi({ appUrl = APP_URL, owner = OWNER.email, port } =
   const db = await mf.getD1Database('DB');
   for (const stmt of migrationStatements()) await db.prepare(stmt).run();
 
-  async function call(pathname, { method = 'GET', token, body, origin, headers = {} } = {}) {
+  async function call(pathname, { method = 'GET', token, body, origin, headers = {}, raw } = {}) {
     const h = { ...headers };
     if (token) h.authorization = 'Bearer ' + token;
     if (origin) h.origin = origin;
     let payload;
-    if (body !== undefined) {
+    if (raw !== undefined) {
+      /* Bytes, sent as they are: one part of an upload. */
+      payload = raw;
+      h['content-type'] ??= 'application/octet-stream';
+    } else if (body !== undefined) {
       payload = typeof body === 'string' ? body : JSON.stringify(body);
       h['content-type'] ??= 'application/json';
     }
     const res = await mf.dispatchFetch(API_ORIGIN + pathname, { method, headers: h, body: payload, redirect: 'manual' });
-    const text = await res.text();
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const text = bytes.toString('utf8');
     let json = null;
     try {
       json = text ? JSON.parse(text) : null;
     } catch {
       /* not JSON: a redirect or a plain page */
     }
-    return { status: res.status, headers: res.headers, json, text, location: res.headers.get('location') };
+    return { status: res.status, headers: res.headers, json, text, bytes, location: res.headers.get('location') };
   }
 
   /* The app's half of sign-in: a verifier it keeps, and the hash it sends. */
@@ -149,7 +157,13 @@ export async function startApi({ appUrl = APP_URL, owner = OWNER.email, port } =
     return r.results;
   }
 
-  return { mf, db, call, pair, begin, callback, signIn, sql, appUrl, dispose: () => mf.dispose() };
+  /* Run the daily timer's job now, as if it were `at`. */
+  async function runTimer() {
+    const w = await mf.getWorker();
+    return w.scheduled({ cron: '17 8 * * *' });
+  }
+
+  return { mf, db, runTimer, bucket: () => mf.getR2Bucket('FILES'), call, pair, begin, callback, signIn, sql, appUrl, dispose: () => mf.dispose() };
 }
 
 /*

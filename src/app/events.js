@@ -10,7 +10,8 @@ import {toast} from '../core/toast.js';
 import {ls} from '../core/util.js';
 import {assets,db} from '../store/services.js';
 import {remove,save} from '../store/writes.js';
-import {clipDetail,clipEditor,compareClips} from '../views/clips.js';
+import {clipDetail,clipEditor,compareClips,dropUnfinished,unfinishedUpload} from '../views/clips.js';
+import {fileIds,warm} from '../video/files.js';
 import {drillDetail,drillEditor,drillToWorkout} from '../views/drills.js';
 import {addObs,goalDetail,goalEditor} from '../views/goals.js';
 import {startWorkout} from '../views/live.js';
@@ -57,12 +58,15 @@ const ACT={
  gdel:async b=>{if(await ask('Delete this goal and its notes?')){const r=await remove('goals',b.dataset.id,'Goal deleted');if(r)closeSheet()}},
  gobs:b=>addObs(b.dataset.id),
  gobsdel:async b=>{const g=S.goals.get(b.dataset.id);if(!g||!(await ask('Remove this note?','Remove')))return;const doc={...g,obs:(g.obs||[]).filter(o=>o.k!==b.dataset.k),updatedAt:nowISO()};delete doc.id;await save('goals',g.id,doc,'Note removed')},
- jnew:b=>guard()&&clipEditor(null,{analyze:!!b.dataset.an}),jan:b=>guard()&&analyzeClip(b.dataset.id),adrill:b=>addAnalysisDrill(b.dataset.id,b.dataset.a,b.dataset.i),aplan:b=>planFromAnalysis(b.dataset.id,b.dataset.a),jopen:b=>clipDetail(b.dataset.id),jedit:b=>{const j=S.journal.get(b.dataset.id);if(j){closeSheet();clipEditor(j)}},
+ jnew:b=>guard()&&clipEditor(null,{analyze:!!b.dataset.an}),jan:async b=>{if(!guard())return;await warm(S.journal.get(b.dataset.id));analyzeClip(b.dataset.id)},adrill:b=>addAnalysisDrill(b.dataset.id,b.dataset.a,b.dataset.i),aplan:b=>planFromAnalysis(b.dataset.id,b.dataset.a),jopen:async b=>{S.jorig=null;await warm(S.journal.get(b.dataset.id));clipDetail(b.dataset.id)},
+ jq:b=>{S.jorig=S.jorig===b.dataset.id?null:b.dataset.id;S.filesTick++;renderBody();sheets.forEach(s=>s.refresh&&s.refresh(s))},
+ jstar:async b=>{const j=S.journal.get(b.dataset.id);if(!j||!assets||!assets.star)return;try{await assets.star(j.assetId,!j.starred)}catch(e){toast(e&&e.status?e.message:'No connection. The star was not changed.','err');return}const doc={...j,starred:!j.starred,updatedAt:nowISO()};delete doc.id;await save('journal',j.id,doc,doc.starred?'Starred. The full-size video is kept.':'Star removed')},
+ jdrop:async()=>{const r=unfinishedUpload();if(!r||!(await ask('Discard the unfinished upload? What was sent is removed.','Discard')))return;try{await assets.delete(r.fileId)}catch{/* the daily clean-up removes it within a week */}dropUnfinished();renderBody()},jedit:b=>{const j=S.journal.get(b.dataset.id);if(j){closeSheet();clipEditor(j)}},
  jdel:async b=>{const j=S.journal.get(b.dataset.id);if(!j||!(await ask('Delete this clip'+(j.assetId?' and its uploaded video':'')+'? This can\'t be undone.')))return;
-  if(j.assetId&&assets){try{await assets.delete(j.assetId)}catch(e){toast('Couldn\'t delete the video file: '+(e&&e.message||'error')+'. Notes kept.','err');return}}
+  if(j.assetId&&assets){try{for(const fid of fileIds(j))await assets.delete(fid)}catch(e){toast('Couldn\'t delete the video file: '+(e&&e.message||'error')+'. Notes kept.','err');return}}
   const r=await remove('journal',j.id,'Clip deleted');if(r)closeSheet()},
  jpick:b=>{const id=b.dataset.id;S.jsel=S.jsel.includes(id)?S.jsel.filter(x=>x!==id):[...S.jsel,id].slice(-2);renderBody()},
- jclear:()=>{S.jsel=[];renderBody()},jcmp:()=>compareClips(),
+ jclear:()=>{S.jsel=[];renderBody()},jcmp:async()=>{await warm(...S.jsel.map(id=>S.journal.get(id)));compareClips()},
  additem:async b=>{const f=b.closest('form');const d=await pickDrill();if(d)$('.items',f).insertAdjacentHTML('beforeend',itemRow({drillId:d.id,name:d.name,sets:d.sets,reps:d.reps}))},
  addcustom:b=>{const f=b.closest('form');$('.items',f).insertAdjacentHTML('beforeend',itemRow({}));const r=$$('.item',f).pop();$('input',r).focus()},
  delrow:b=>b.closest('.item').remove(),

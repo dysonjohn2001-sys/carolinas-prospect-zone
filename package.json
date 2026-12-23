@@ -1,6 +1,6 @@
 {
   "name": "carolinas-prospect-zone",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Phone-first baseball training app: workouts, drills, training videos, goals, progress and clip review.",
@@ -29,6 +29,7 @@
     "@playwright/test": "^1.66.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
+    "mediabunny": "1.66.8",
     "miniflare": "^5.20261217.1",
     "vite": "^8.4.5",
     "vitest": "^5.1.2",

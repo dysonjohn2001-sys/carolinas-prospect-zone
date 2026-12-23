@@ -19,9 +19,12 @@ const allowBackend = {
   name: 'cpz-allow-backend',
   transformIndexHtml(html) {
     if (!apiOrigin) return html;
-    const before = "connect-src 'self' blob:";
-    if (!html.includes(before)) return html;
-    return html.replace(before, `${before} ${apiOrigin}`);
+    /* The backend is also where stored clips and photos are played from. */
+    let out = html;
+    for (const before of ["connect-src 'self' blob:", "media-src 'self' blob:", "img-src 'self' blob: data:"]) {
+      if (out.includes(before)) out = out.replace(before, `${before} ${apiOrigin}`);
+    }
+    return out;
   },
 };
 
@@ -40,9 +43,12 @@ const offlineShell = {
       .map((f) => String(f).split(path.sep).join('/'))
       .filter((f) => fs.statSync(path.join(outDir, f)).isFile() && !f.endsWith('.map') && f !== 'sw.js')
       .sort();
+    /* Saved ahead of time: everything but very large pieces that are only needed while online (the video converter). */
+    const SHELL_MAX_BYTES = 300 * 1024;
+    const shell = files.filter((f) => fs.statSync(path.join(outDir, f)).size <= SHELL_MAX_BYTES);
     const hash = crypto.createHash('sha256');
     for (const f of files) hash.update(f).update(fs.readFileSync(path.join(outDir, f)));
-    const list = ['./', ...files.filter((f) => f !== 'index.html').map((f) => './' + f)];
+    const list = ['./', ...shell.filter((f) => f !== 'index.html').map((f) => './' + f)];
     const sw = fs
       .readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8')
       .replace("'__CPZ_FILES__'", JSON.stringify(list))

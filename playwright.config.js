@@ -9,11 +9,12 @@ import { defineConfig, devices } from '@playwright/test';
  *   phone-team  the same app built with a backend address, signed in against
  *               the real Worker code running locally (tests/e2e/api-server.js).
  *               These files share one backend, so they run one at a time.
+ *               Sound may play without a tap, so a test can check that a clip has sound.
  */
 const external = !!process.env.CPZ_BASE_URL;
 const baseURL = process.env.CPZ_BASE_URL || 'http://localhost:4173/';
 const teamURL = 'http://localhost:4174/';
-const TEAM_TESTS = /(signin|cutover)\.spec\.js$/;
+const TEAM_TESTS = /(signin|cutover|upload)\.spec\.js$/;
 
 const phone = {
   ...devices['Pixel 7'],
@@ -38,7 +39,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'phone', testIgnore: TEAM_TESTS, use: phone },
-    ...(external ? [] : [{ name: 'phone-team', testMatch: TEAM_TESTS, fullyParallel: false, workers: 1, use: { ...phone, baseURL: teamURL } }]),
+    ...(external ? [] : [{ name: 'phone-team', testMatch: TEAM_TESTS, fullyParallel: false, workers: 1, use: { ...phone, baseURL: teamURL, launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } } }]),
   ],
   webServer: external
     ? undefined

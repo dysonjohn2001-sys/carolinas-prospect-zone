@@ -4,7 +4,7 @@ Read this before starting any task. Update it at the end of every task.
 
 This file is public. Keep it to engineering facts. No names, no personal context.
 
-Last updated: 2026-12-23 (Sprint 2 built: backup import, Diamond screens, install and offline shell)
+Last updated: 2026-12-23 (Sprint 3 built: video storage up to 700 MB, guardian consent, storage pool)
 
 ## Current goals
 
@@ -14,7 +14,11 @@ Last updated: 2026-12-23 (Sprint 2 built: backup import, Diamond screens, instal
    the head coach, on a phone: set up the team, bring in the old backup from
    Settings, and run the checklist at the end of
    [docs/tdd/sprint-2.tdd.md](docs/tdd/sprint-2.tdd.md).
-4. Next up: Sprint 3, video up to 700 MB.
+4. **Sprint 3, video up to 700 MB, is built** (branch `sprint-3`, stacked on
+   `sprint-2`). It cannot go live until the account owner turns on R2 and the
+   bucket `cpz-files-dev` exists ([docs/setup/backend.md](docs/setup/backend.md)).
+   Until then the Worker answers "Video storage isn't turned on yet."
+5. Next up: Sprint 4, AI coach on the server.
 
 ## Sprint status
 
@@ -23,7 +27,7 @@ Last updated: 2026-12-23 (Sprint 2 built: backup import, Diamond screens, instal
 | 0 | Repository and deploy | Done. Live on GitHub Pages since 2026-12-22 |
 | 1 | Backend and sign-in | Done. Merged and deployed 2026-12-23 |
 | 2 | Migration and cutover | Built 2026-12-23. Waiting on the phone checklist |
-| 3 | Video up to 700 MB | |
+| 3 | Video up to 700 MB | Built 2026-12-23. Waiting on R2 being turned on, then the phone checklist |
 | 4 | AI coach on the server | |
 | 5 | Team, roles and brand | |
 | 6 | Stats and arm care | |
@@ -140,6 +144,38 @@ Plan: [docs/plans/sprint-2.plan.md](docs/plans/sprint-2.plan.md). Evidence:
 - Exports are named `prospect-zone-…`. The page title is the app's name in
   both modes.
 
+## What Sprint 3 shipped
+
+Plan: [docs/plans/sprint-3.plan.md](docs/plans/sprint-3.plan.md). Evidence:
+[docs/tdd/sprint-3.tdd.md](docs/tdd/sprint-3.tdd.md).
+
+- **Tables** (`api/migrations/0002_files.sql`): `files`, `file_parts`,
+  `play_links`, `consents`, `kept_values`.
+- **Routes** (`api/src/files.js`, listed at its top). Parts pass through the
+  Worker into the bucket binding `FILES`; there are no storage keys anywhere.
+  `/play/:token` serves bytes for a one-hour token stored only as a hash.
+  `limits(env)` holds every number; a test may shrink them through variables.
+- **Consent.** No file of a player is stored until one of that player's
+  guardians agrees (`PUT …/consent`). Taking it back deletes that player's
+  files. The upload screen asks; Settings shows it and can take it back.
+- **The pool.** 9 GB in all, 6 GB of it for originals. `makeRoom()` removes the
+  oldest unstarred original or refuses. Originals live 60 days; 5 stars a player.
+- **Daily timer** (`scheduled` in `api/src/index.js`, 08:17 UTC):
+  `housekeeping()` retires originals, clears week-old unfinished uploads and
+  expired links and sign-in rows, and writes a weekly JSON backup of the team's
+  records to `backups/` in the bucket (8 kept).
+- **Upload client** (`src/store/file-store.js`): the `assets` service when
+  signed in. Three parts at a time, retry with a growing wait, self-pause,
+  resume from what the server has, cancel. `src/auth/session.js` gained `put()`.
+- **Small copy** (`src/video/playback.js`): the browser's encoder through
+  `mediabunny` (a separate chunk, loaded only when a copy is made and kept out
+  of the offline shell), then the recorder with sound, then nothing.
+- **A clip record** may now carry `assetId` (the file as picked, or the only
+  file), `playId` (small copy), `posterId`, `keepUntil`, `starred` and `src`
+  (name, size and modified time, used to spot a repeat and to resume).
+- The page's content security policy lets media and images load from the
+  backend's address, where clips are played from.
+
 ## Past failures, fixes, and how to avoid a repeat
 
 | What went wrong | Fix applied | Do this going forward |
@@ -164,6 +200,9 @@ Plan: [docs/plans/sprint-2.plan.md](docs/plans/sprint-2.plan.md). Evidence:
 | Short chips ("1" to "7") came out 40px wide: the shared reset `.cz * { min-width: 0 }` loads after the app's styles and has the same weight as `.chip`. | The chip rule is `.cz .chip`. The design test measures every tap target on every screen. | A rule that must beat the shared reset needs two classes. |
 | A class name on a new card (`today`) collided with the week strip's `.dot.today`. | Renamed to `todaycard`. | Search the stylesheet for a class name before using it. |
 | With a device copy, "no connection" stopped meaning "Can't connect": a phone that has seen the account now opens from its copy. One old test described the old behavior. | Rewritten as two tests: a phone that has seen the account, and one that has not. | When a sprint changes what a state means, rewrite its test in the plan step, not when it fails. |
+| The live privacy page promised that a guardian would be asked before a child's clip is stored, and the first build of Sprint 3 did not ask. It was caught only when the page was re-read to update it. | Consent is a server rule (`consents` table, checked in `start()`) with a screen in front of it. | Read the privacy page and the terms in the **plan** step of any sprint that changes what is collected or stored, and list their promises as requirements. |
+| A test of "resume while still offline" hung: it asked to resume twice within one tick, and the second ask was ignored because the first had not failed yet. | The test waits for the second "no connection" report. | When a test drives a state machine, wait on the state it reports, not on a timer or on the last value seen. |
+| A 64 MB test file finished uploading before the test could pause it, cut the connection and reload. | 128 MB, with each part slowed slightly. | Size a mid-flight test by counting the steps it needs, not by guessing. |
 | `eslint.config.js` cannot be edited in the build session, and it had no entry for Worker code or `.mjs` test files. | Worker files declare their globals in a comment; the test server is a `.js` file. | Fold both into the lint config the next time it can be edited. |
 
 ## Privacy page and terms of service (2026-12-23)
@@ -181,6 +220,28 @@ Plan: [docs/plans/sprint-2.plan.md](docs/plans/sprint-2.plan.md). Evidence:
 - They name no person and give no email address; contact goes through the head
   coach and the support address Google shows.
 - Tests: `tests/e2e/pages.spec.js`, and the first test in `tests/e2e/signin.spec.js`.
+
+## Known limits of Sprint 3
+
+- **R2 is not turned on.** Nothing here has run against real R2, only
+  Miniflare's local bucket.
+- **Not run on an iPhone.** Making the small copy, picking a file from Photos
+  and background behavior all differ in Safari.
+- A web page cannot keep hold of a file across a reload, so finishing an
+  interrupted upload means picking the same file again. The app says so.
+- There are no start and end marks at upload time; marks are set at review.
+- Progress counts whole parts (10 MiB steps).
+- A clip's poster is stored and used as the video's still frame on the clip
+  screen; the clip list shows no thumbnails yet.
+- The recorder fallback for the small copy takes as long as the clip and only
+  handles clips of three minutes or less. Longer clips play their original.
+- When an original is removed for room, the clip's record is not rewritten;
+  the app learns the file is gone when it next asks for a link.
+- The weekly backup is one JSON file. If the team's records ever grow past
+  what the free plan's CPU time allows, it will fail; the meter shows its date.
+- The upload routes are not rate-limited (Sprint 9).
+- Demo mode still keeps clips in the browser with the 32 MB cap and the silent
+  shrink step.
 
 ## Known limits of Sprint 2
 
@@ -252,13 +313,15 @@ Plan: [docs/plans/sprint-2.plan.md](docs/plans/sprint-2.plan.md). Evidence:
   in `src/store/services.js`).
 - The phone tests need the two test builds first: `npm run build:demo` and
   `npm run build:team`. `npm run check` does it all in order.
+- `CPZ_BIG=1` adds the 699 MB upload to the phone tests. The sound test needs
+  `ffmpeg` and is skipped without it.
 - Ports used by the tests: 4173 (demo build), 4174 (signed-in build), 8788 (local
   Worker), 8789 (test-only reset, seed and count commands).
 - The signed-in test files share one backend, so that project runs one file at a
   time (`workers: 1` on `phone-team`). Shared steps are in `tests/e2e/team.js`.
 - `miniflare` and `wrangler` are pinned to exact versions. Miniflare decides
   which compatibility dates the local Worker can use.
-- localStorage keys: `cpz-demo-db`, `cpz-pend` (demo), `cpz-pend:<team>:<player>` (signed in), `cpz-session`, `cpz-me`, `cpz-seen:<team>:<player>:<collection path>`, `cpz-mode`, `cpz-live`. sessionStorage: `cpz-verifier`, `cpz-invite`.
+- localStorage keys: `cpz-demo-db`, `cpz-pend` (demo), `cpz-pend:<team>:<player>` (signed in), `cpz-session`, `cpz-me`, `cpz-seen:<team>:<player>:<collection path>`, `cpz-upload:<team>:<player>` (an unfinished upload), `cpz-mode`, `cpz-live`. sessionStorage: `cpz-verifier`, `cpz-invite`.
 
 ## Process change carried into Sprint 1
 
@@ -279,3 +342,9 @@ Test the failure, not the set-up. The offline shell had a passing check that
 its files were saved and still served none of them. For uploads: cut the
 connection in the middle and watch what the app does next, do not only check
 that parts were recorded.
+
+## Process change carried into Sprint 4
+
+Read what the app has already promised before planning what it will do next.
+The privacy page and the terms are requirements: Sprint 4 sends frames of a
+child to an AI provider, and the page says a guardian is asked first.

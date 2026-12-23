@@ -9,7 +9,9 @@ import {S,list,settings} from '../core/state.js';
 import {toast} from '../core/toast.js';
 import {pend,savePend} from '../store/pending.js';
 import {updSync} from '../store/sync.js';
+import {assets} from '../store/services.js';
 import {retryPend,save} from '../store/writes.js';
+import {mb} from '../video/shrink.js';
 import {importSheet} from './import.js';
 
 export function settingsSheet(){
@@ -19,8 +21,14 @@ export function settingsSheet(){
  <div class="sec"><h2>Export</h2></div>
  <button class="btn w" data-x="wcsv">Workout records (.csv)</button><button class="btn w" style="margin-top:8px" data-x="vcsv">Video library with URLs & notes (.csv)</button><button class="btn w" style="margin-top:8px" data-x="all">Full backup (.json)</button>
  ${S.account&&S.account.role!=='parent'?'<div class="sec"><h2>Old records</h2></div><button class="btn w" data-x="import">Bring in a Baseball Lab backup</button>':''}
- <div class="sec"><h2>Privacy</h2></div>${S.account?`<p class="small">Signed in as ${esc(S.account.email)}. Workouts, drills, videos, goals and clip notes are saved to your team's private storage. Clip files and the sample review stay on this phone for now.</p><button class="btn w" data-x="signout">Sign out</button>`:`<p class="small">This is demo mode. Everything you enter stays in this browser on this device and is not sent anywhere. Clearing this site's data erases it.</p>`}
+ ${S.account&&S.account.role!=='parent'&&assets&&assets.storage?'<div class="sec"><h2>Team video storage</h2></div><div id="meter"><p class="small muted" role="status">Checking…</p></div>':''}
+ ${S.account&&assets&&assets.consent?'<div class="sec"><h2>Stored video</h2></div><div id="consent"><p class="small muted" role="status">Checking…</p></div>':''}
+ <div class="sec"><h2>Privacy</h2></div>${S.account?`<p class="small">Signed in as ${esc(S.account.email)}. Workouts, drills, videos, goals, clips and clip notes are saved to your team's private storage. The review is still a sample and stays on this phone.</p><button class="btn w" data-x="signout">Sign out</button>`:`<p class="small">This is demo mode. Everything you enter stays in this browser on this device and is not sent anywhere. Clearing this site's data erases it.</p>`}
  <p class="small muted">Dates use Eastern Time (America/New_York). You see "Saved" only after a save is confirmed.</p>`);
+ const cons=$('#consent',sh.body);if(cons){const who=S.account.player||'this player';const draw=c=>{cons.innerHTML=c.video?`<p class="small">A parent or guardian agreed on ${esc(new Date(c.video.givenAt).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric',year:'numeric'}))} to store video of ${esc(who)} with the team.</p>${c.canGive?'<button class="btn w" data-x="unconsent">Stop storing video and delete stored clips</button>':''}`:`<p class="small">No video of ${esc(who)} is stored. A parent or guardian is asked before the first clip is added.</p>`};
+  assets.consent().then(draw).catch(()=>{cons.innerHTML='<p class="small muted">This can\'t be checked right now.</p>'});
+  cons.addEventListener('click',async e=>{if(!e.target.closest('[data-x=unconsent]'))return;e.stopPropagation();if(!(await ask(`Stop storing video of ${who}? Every stored clip and photo of ${who} is deleted from the team's storage. Notes and reviews stay. This can't be undone.`,'Stop and delete')))return;try{draw(await assets.setConsent(false));toast('Stored video deleted.')}catch(err){toast(err&&err.status?err.message:'No connection. Nothing was changed.','err')}})}
+ const meter=$('#meter',sh.body);if(meter)assets.storage('v1/teams/'+S.account.teamId).then(m=>{meter.innerHTML=meterCard(m)}).catch(()=>{meter.innerHTML='<p class="small muted">Storage can\'t be checked right now.</p>'});
  $('[data-chips=tgt]',sh.body).addEventListener('click',async()=>{await new Promise(r=>setTimeout(r));const n=+getChip(sh.body,'tgt');const cur=S.meta.get('settings')||{};const doc={...cur,weeklyTarget:n,updatedAt:nowISO()};delete doc.id;await save('meta','settings',doc,'Target set to '+n+' a week')});
  sh.body.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(!x)return;
   if(x.dataset.x==='signout'&&S.account)S.account.signOut();
@@ -28,6 +36,13 @@ export function settingsSheet(){
   if(x.dataset.x==='wcsv')exportFile(`prospect-zone-workouts-${stamp}.csv`,workoutsCSV());
   if(x.dataset.x==='vcsv')exportFile(`prospect-zone-video-library-${stamp}.csv`,videosCSV());
   if(x.dataset.x==='all')exportFile(`prospect-zone-backup-${stamp}.json`,JSON.stringify({exportedAt:nowISO(),timeZone:TZ,...Object.fromEntries(COLLS.map(c=>[c,list(c)]))},null,2));});
+}
+/* How full the team's shared video storage is. Warnings start at 70% and say what happens next. */
+const gb=b=>b<1073741824?mb(b):(b/1073741824).toFixed(1)+' GB';
+export function meterCard(m){
+ const pct=Math.min(100,Math.round(m.usedBytes/m.poolBytes*100));
+ const note=m.level==='nearly_full'?'Storage is nearly full. Delete clips you no longer need. Old full-size videos are removed first; small copies stay.':m.level==='filling'?'Storage is filling up. The oldest full-size videos are removed first; small copies stay.':'';
+ return `<section class="cz-card" data-level="${esc(m.level)}"><p><b>${esc(gb(m.usedBytes))} of ${esc(gb(m.poolBytes))} used</b> (${pct}%) · ${m.files} file${m.files===1?'':'s'}</p><div class="prog"><i style="animation:none;margin:0;width:${pct}%"></i></div>${note?`<p class="cz-fix" style="margin:0">${esc(note)}</p>`:''}<p class="cz-caption">Full-size videos: ${esc(gb(m.originalsBytes))} of ${esc(gb(m.originalsPoolBytes))}. Each is kept up to 60 days unless starred.</p><p class="cz-caption">${m.lastBackupAt?'Last weekly backup of the team\'s records: '+esc(new Date(m.lastBackupAt).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric',year:'numeric'}))+'.':'No backup of the team\'s records has been written yet. The first one is written overnight.'}</p></section>`;
 }
 export function syncInfo(){
  const ps=Object.entries(pend);

@@ -63,6 +63,22 @@ They are `privacy.html` and `service.html` in this repository, served at
 Treat the client secret like a password: it goes into the Cloudflare field and
 nowhere else. Not into a chat, an email or this repository.
 
+## Video storage (R2), once
+
+Clips live in one private R2 bucket. R2 has a free tier of 10 GB, and the app
+caps itself at 9 GB, but Cloudflare asks for a payment card before R2 can be
+turned on.
+
+1. Cloudflare dashboard, then **R2 Object Storage**. Add a payment method and
+   turn R2 on. Nothing is charged inside the free tier.
+2. Create a bucket named `cpz-files-dev`. Leave public access **off**. No CORS
+   rules and no API tokens are needed: only the Worker reaches the bucket.
+3. Deploy the Worker (below). Its configuration binds the bucket as `FILES`
+   and sets the daily timer.
+
+Until the bucket exists the app works as before and answers "Video storage
+isn't turned on yet" when someone adds a clip.
+
 ## Deploying the Worker
 
 `.github/workflows/ci.yml` deploys the Worker from `main` when the repository
@@ -94,7 +110,9 @@ backend and signs in at phone size (`tests/e2e/signin.spec.js`).
 | Worker requests | 100,000 a day | one per save, six per screen refresh |
 | D1 rows read | 5 million a day | a refresh reads one player's records |
 | D1 rows written | 100,000 a day | one per save |
-| D1 size | 500 MB per database | text records only; video goes to R2 in Sprint 3 |
+| D1 size | 500 MB per database | text records only; video is in R2 |
+| R2 storage | 10 GB | the app stops at 9 GB: 6 GB of full-size videos, 3 GB of small copies and backups |
+| Timers | 5 per account | one is used: housekeeping, daily |
 | D1 restore | 7 days, point in time | off-site backup follows in Sprint 3 |
 
 The sign-in routes are not rate-limited yet. That is a Sprint 9 item.

@@ -1,4 +1,6 @@
 /* Progress tab: week, month, goals and clips. */
+import {unfinishedUpload} from './clips.js';
+import {mb} from '../video/shrink.js';
 import {ICONS} from '../ui/parts.js';
 import {canAnalyze} from '../coach/review.js';
 import {CATN,CATS} from '../core/constants.js';
@@ -35,10 +37,14 @@ VIEWS.progress={shell(){return `<div class="seg">${[['week','Week'],['month','Mo
 }};
 function goalsBody(){const gs=list('goals').sort((a,b)=>(b.active!==false)-(a.active!==false)||(a.target||'').localeCompare(b.target||''));const act=gs.filter(g=>g.active!==false).length;
  return `<button class="btn p big" data-act="gnew" style="margin-bottom:12px">+ New goal</button>${act>4?'<p class="small muted">Tip: 2–4 active goals keeps things focused. You can pause the rest.</p>':''}${gs.length?gs.map(goalCard).join(''):'<div class="empty"><b>No goals yet</b>Try a consistency goal like “3 planned sessions a week” and one skill goal with a clear definition of success.</div>'}`}
+/* An upload that stopped part-way. The same file has to be picked again: a web page cannot keep hold of a file across a reload. */
+function unfinishedCard(){const r=unfinishedUpload();if(!r)return '';
+ return `<section class="cz-notice" data-unfinished><p><b>An upload didn't finish.</b> ${esc(r.src.name)}, ${esc(mb(r.src.size))}. Choose the same file again and it carries on from where it stopped. It is kept for 7 days.</p><button class="btn p big" data-act="jnew">Finish the upload</button><button class="link" data-act="jdrop">Discard it</button></section>`}
 function clipsBody(){
  const cs=list('journal').filter(j=>S.jcat==='all'||j.category===S.jcat).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||'').localeCompare(a.createdAt||''));
  S.jsel=S.jsel.filter(id=>S.journal.has(id));
  return `<div class="card hero" style="padding:18px"><div class="k">Video coach</div><h2 style="font-size:30px;margin:4px 0 6px">Upload a clip, get a coach's read</h2><p style="margin:0 0 12px">Practice or game video. You'll get what's working, the main fix, drills for your gear and cues for your player.</p><button class="btn p big" data-act="jnew" data-an="1">Upload & analyze</button></div>
+ ${unfinishedCard()}
  ${canAnalyze()?'':'<p class="small muted">The video coach isn\'t available in this view.</p>'}
  <p class="small muted">Your player's own videos — kept separate from training links.</p>
  <button class="btn big w" data-act="jnew" style="margin-bottom:12px">+ Add a clip without analysis</button>

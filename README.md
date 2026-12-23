@@ -4,7 +4,7 @@ A phone-first baseball training app for a youth team: plan and log workouts,
 keep a drill library and training-video links, set goals, see weekly progress,
 and review practice clips.
 
-**Status: Sprint 2 of 10.** With a backend address the site opens on a sign-in
+**Status: Sprint 3 of 10.** With a backend address the site opens on a sign-in
 screen and a team's data lives with the team; without one, or with `?demo` in
 the address, it runs in **demo mode** and everything stays in your own browser.
 It can be added to a phone's home screen and opens without a connection.
@@ -17,7 +17,7 @@ It can be added to a phone's home screen and opens without a connection.
 - Drill library with search and filters
 - Training-video links with duplicate detection and batch import
 - Goals with weekly progress
-- Clip upload, playback, side-by-side compare
+- Clip upload, playback, side-by-side compare. Signed in, a clip of up to 700 MB goes to the team's private storage in resumable parts, after a parent or guardian agrees; the phone makes a small copy with sound
 - A review screen that shows a **sample** review (the AI coach arrives in Sprint 4)
 - CSV and JSON exports
 

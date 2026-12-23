@@ -16,5 +16,5 @@ export function openSheet(title,html,o={}){
 }
 export function closeSheet(sh){sh=sh||sheets[sheets.length-1];if(!sh)return;const i=sheets.indexOf(sh);if(i>=0)sheets.splice(i,1);sh.el.remove();if(sh.onClose)sh.onClose();if(!sheets.length)document.body.style.overflow=''}
 export const topSheet=()=>sheets[sheets.length-1];
-export function ask(msg,ok='Delete',danger=true){return new Promise(res=>{let done=false;const sh=openSheet('Are you sure?',`<p>${esc(msg)}</p><div class="grid2"><button class="btn w" data-act="close">Cancel</button><button class="btn w ${danger?'danger':'p'}" id="okb">${esc(ok)}</button></div>`,{onClose:()=>{if(!done)res(false)}});$('#okb',sh.body).onclick=()=>{done=true;closeSheet(sh);res(true)}})}
+export function ask(msg,ok='Delete',danger=true,title='Are you sure?'){return new Promise(res=>{let done=false;const sh=openSheet(title,`<p>${esc(msg)}</p><div class="grid2"><button class="btn w" data-act="close">Cancel</button><button class="btn w ${danger?'danger':'p'}" id="okb">${esc(ok)}</button></div>`,{onClose:()=>{if(!done)res(false)}});$('#okb',sh.body).onclick=()=>{done=true;closeSheet(sh);res(true)}})}
 export function closeAll(){while(sheets.length)closeSheet()}
