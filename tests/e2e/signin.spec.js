@@ -15,16 +15,26 @@ const test = base.extend({
   /* Who Google says is signing in. Set it before tapping the button. */
   google: async ({ page }, use) => {
     const who = { profile: OWNER, deny: false };
-    /* Only the sign-in address is answered. Anything else the browser asks Google for is dropped. */
-    await page.route('https://accounts.google.com/**', async (route) => {
-      const u = new URL(route.request().url());
-      if (u.pathname !== '/o/oauth2/v2/auth' || !u.searchParams.get('redirect_uri')) return route.abort();
-      const back = new URL(u.searchParams.get('redirect_uri'));
-      back.searchParams.set('state', u.searchParams.get('state'));
+    /*
+     * The trip to Google never leaves this machine. The Worker's own redirect
+     * is read here, and the browser is sent straight back to the Worker's
+     * callback as Google would send it. Nothing is ever asked of Google itself.
+     */
+    await page.route(API + '/auth/google/start**', async (route) => {
+      const res = await route.fetch({ maxRedirects: 0 });
+      const go = new URL(res.headers()['location']);
+      expect(go.origin).toBe('https://accounts.google.com');
+      const back = new URL(go.searchParams.get('redirect_uri'));
+      back.searchParams.set('state', go.searchParams.get('state'));
       if (who.deny) back.searchParams.set('error', 'access_denied');
       else back.searchParams.set('code', code(who.profile));
-      await route.fulfill({ status: 302, headers: { location: back.href } });
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: `<!doctype html><meta http-equiv="refresh" content="0;url=${back.href.replace(/&/g, '&amp;')}"><title>Stand-in for Google</title>`,
+      });
     });
+    await page.route('https://accounts.google.com/**', (route) => route.abort());
     await use(who);
   },
 });
