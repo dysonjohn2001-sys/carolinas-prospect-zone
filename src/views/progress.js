@@ -1,4 +1,5 @@
 /* Progress tab: week, month, goals and clips. */
+import {ICONS} from '../ui/parts.js';
 import {canAnalyze} from '../coach/review.js';
 import {CATN,CATS} from '../core/constants.js';
 import {addDays,fmtD,monEnd,monStart,todayStr,wkStart} from '../core/dates.js';
@@ -21,7 +22,7 @@ VIEWS.progress={shell(){return `<div class="seg">${[['week','Week'],['month','Mo
  const avg=k=>{const r=st.done.filter(w=>w[k]);return r.length?(r.reduce((s,w)=>s+w[k],0)/r.length).toFixed(1):'–'};
  let weeksBlock='';
  if(month){const tgt=settings().weeklyTarget||3;let w0=wkStart(a);const rows=[];while(w0<=b){const s=rangeStats(w0,addDays(w0,6));rows.push(`<div class="b"><span>Wk of ${esc(fmtD(w0,{month:'short',day:'numeric'}))}</span><span class="t"><i style="width:${Math.min(100,s.sessions/tgt*100)}%"></i></span><span>${s.sessions}/${tgt}</span></div>`);w0=addDays(w0,7)}weeksBlock=`<div class="sec"><h2>Weekly plan</h2></div><div class="card bars">${rows.join('')}</div>`}
- return `<div class="wk"><button class="navbtn" data-act="pnav" data-v="-1" aria-label="Previous">‹</button><b>${month?esc(fmtD(a,{month:'long',year:'numeric'})):esc(fmtD(a,{month:'short',day:'numeric'}))+' – '+esc(fmtD(b,{month:'short',day:'numeric'}))}</b><button class="navbtn" data-act="pnav" data-v="1" aria-label="Next">›</button></div>
+ return `<div class="wk"><button class="navbtn" data-act="pnav" data-v="-1" aria-label="Previous">${ICONS.back}</button><b>${month?esc(fmtD(a,{month:'long',year:'numeric'})):esc(fmtD(a,{month:'short',day:'numeric'}))+' – '+esc(fmtD(b,{month:'short',day:'numeric'}))}</b><button class="navbtn" data-act="pnav" data-v="1" aria-label="Next">${ICONS.next}</button></div>
  <div class="stats"><div class="stat"><b>${st.sessions}</b><span>sessions done</span></div><div class="stat"><b>${st.min}</b><span>minutes</span></div><div class="stat"><b>${st.reps}</b><span>drill reps</span></div><div class="stat"><b>${st.pitches}</b><span>pitches${st.throws?' · '+st.throws+' other throws':''}</span></div></div>
  <p class="small muted">Planned and not yet done: ${st.planned.length} · Skipped: ${st.skipped.length}. Reps are a record of work, not a grade — quality and consistency matter more than volume.</p>
  ${month?'':`<div class="card">${weekDots(a)}</div>`}

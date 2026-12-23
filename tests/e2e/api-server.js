@@ -5,6 +5,7 @@
  *
  *   POST http://127.0.0.1:8789/reset   empty every table
  *   POST http://127.0.0.1:8789/world   make a team with two families and return a coach invite code
+ *   POST http://127.0.0.1:8789/counts  how many documents the database holds, by collection
  *
  * Nothing here is part of the app or the deployed Worker.
  */
@@ -32,6 +33,11 @@ const control = http.createServer(async (req, res) => {
       });
       const invite = await api.call(`/v1/teams/${w.team}/invites`, { method: 'POST', token: w.owner, body: { role: 'coach' } });
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ invite: invite.json.code }));
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/counts') {
+      const rows = await api.sql('select coll, count(*) as n from docs group by coll');
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(Object.fromEntries(rows.map((r) => [r.coll, r.n]))));
       return;
     }
     res.writeHead(404).end();

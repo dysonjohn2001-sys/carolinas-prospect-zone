@@ -6,8 +6,8 @@ test.describe('demo mode', () => {
 
   test('says it is a demo and uses neutral labels', async ({ page }) => {
     await openApp(page);
-    await expect(page).toHaveTitle('Baseball Lab');
-    await expect(page.locator('header h1')).toHaveText('Baseball Lab');
+    await expect(page).toHaveTitle('Carolinas Prospect Zone');
+    await expect(page.locator('#title')).toHaveText('Today');
     await expect(page.locator('.mode [data-v=player]')).toHaveText('Player');
     await expect(page.locator('#demo')).toContainText('Demo');
     await expect(page.locator('#demo')).toContainText('this browser');

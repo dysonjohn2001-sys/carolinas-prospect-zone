@@ -5,7 +5,7 @@ test.describe('home and workouts', () => {
   test('boots on an empty store with five tabs', async ({ page }) => {
     await openApp(page);
     await expect(page.locator('#nav button')).toHaveCount(5);
-    await expect(page.locator('.hero h2')).toHaveText('Nothing planned today');
+    await expect(page.locator('.todaycard h2')).toHaveText('Nothing planned today');
     await expect(stat(page, 0)).toContainText('0/3');
   });
 
@@ -14,7 +14,7 @@ test.describe('home and workouts', () => {
     await quickLog(page, { note: 'Felt quick to the ball' });
     await expect(toast(page)).toContainText('Workout logged');
     await expect(page.locator('.sheet')).toHaveCount(0);
-    await expect(page.locator('.hero h2')).toHaveText('Nice work today');
+    await expect(page.locator('.todaycard h2')).toHaveText('Nice work today');
     await expect(stat(page, 0)).toContainText('1/3');
     await expect(stat(page, 1)).toContainText('30');
 
@@ -46,9 +46,9 @@ test.describe('home and workouts', () => {
     await s.getByRole('button', { name: 'Save workout' }).click();
     await expect(toast(page)).toContainText('Workout saved');
 
-    await expect(page.locator('.hero h2')).toHaveText('Cage: timing');
-    await expect(page.locator('.hero')).toContainText('1 drill');
-    await page.locator('.hero [data-act=start]').click();
+    await expect(page.locator('.todaycard h2')).toHaveText('Cage: timing');
+    await expect(page.locator('.todaycard')).toContainText('1 drill');
+    await page.locator('.todaycard [data-act=start]').click();
     await expect(page.locator('.sheet .shead h2').last()).toHaveText('Workout in progress');
     await page.getByRole('button', { name: 'Mark Tee work done' }).click();
     await page.locator('.sheet [data-act=finish]').click();
@@ -61,7 +61,7 @@ test.describe('home and workouts', () => {
     await expect(toast(page)).toContainText('Workout completed');
     await expect(page.locator('.sheet')).toHaveCount(0);
 
-    await expect(page.locator('.hero h2')).toHaveText('Nice work today');
+    await expect(page.locator('.todaycard h2')).toHaveText('Nice work today');
     await expect(stat(page, 0)).toContainText('1/3');
     await expect(stat(page, 2)).toContainText('24');
   });
@@ -74,7 +74,7 @@ test.describe('home and workouts', () => {
     await s.getByRole('button', { name: 'Save workout' }).click();
     await expect(page.locator('.sheet')).toHaveCount(0);
 
-    await page.locator('.hero [data-act=wopen]').click();
+    await page.locator('.todaycard [data-act=wopen]').click();
     await page.locator('.sheet [data-act=wmark][data-v=skipped]').click();
     await expect(toast(page)).toContainText('Marked skipped');
     await expect(sheet(page).locator('.pill').first()).toHaveText('Skipped');
@@ -83,7 +83,7 @@ test.describe('home and workouts', () => {
     await page.locator('#okb').click();
     await expect(toast(page)).toContainText('Workout deleted');
     await expect(page.locator('.sheet')).toHaveCount(0);
-    await expect(page.locator('.hero h2')).toHaveText('Nothing planned today');
+    await expect(page.locator('.todaycard h2')).toHaveText('Nothing planned today');
   });
 });
 
@@ -217,7 +217,7 @@ test.describe('goals and Player mode', () => {
     await page.locator('.mode [data-v=player]').click();
     await expect(page.locator('body')).toHaveClass(/player/);
     await expect(page.locator('#nav')).toBeHidden();
-    await expect(page.locator('.hero h2')).toHaveText('No workout today');
+    await expect(page.locator('.todaycard h2')).toHaveText('No workout today');
 
     await page.locator('#vb [data-act=quick]').click();
     await expect(page.locator('.sheet .shead h2').last()).toHaveText('Log your practice');
@@ -226,7 +226,7 @@ test.describe('goals and Player mode', () => {
     await s.locator('[name=notes]').fill('Hit line drives');
     await s.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(toast(page)).toContainText('Logged');
-    await expect(page.locator('.hero h2')).toHaveText('You put in the work today');
+    await expect(page.locator('.todaycard h2')).toHaveText('You put in the work today');
     await expect(page.locator('#vb')).toContainText('Hit line drives');
 
     await page.reload();
@@ -245,7 +245,7 @@ test.describe('saving and exports', () => {
     await expect(page.locator('#sync')).toHaveText('1 not saved');
     await expect(page.locator('.sheet')).toHaveCount(1);
     await sheet(page).locator('[data-act=close]').first().click();
-    await expect(page.locator('.hero h2')).toHaveText('Nothing planned today');
+    await expect(page.locator('.todaycard h2')).toHaveText('Nothing planned today');
 
     await page.evaluate(() => window.__cpz.failWrites(false));
     await page.locator('#sync').click();
@@ -253,7 +253,7 @@ test.describe('saving and exports', () => {
     await sheet(page).getByRole('button', { name: 'Retry now' }).click();
     await expect(toast(page)).toContainText('All saved');
     await expect(page.locator('#sync')).toHaveText('All saved');
-    await expect(page.locator('.hero h2')).toHaveText('Nice work today');
+    await expect(page.locator('.todaycard h2')).toHaveText('Nice work today');
 
     await tab(page, 'workouts').click();
     await page.locator('[data-act=wseg][data-v=history]').click();

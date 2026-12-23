@@ -2,6 +2,7 @@
 import {addAnalysisDrill,analyzeClip,planFromAnalysis} from '../coach/review.js';
 import {isDone} from '../core/constants.js';
 import {addDays,monStart,nowISO,todayStr,wkStart} from '../core/dates.js';
+import {tickItem} from '../core/diamond.js';
 import {$,$$,esc} from '../core/dom.js';
 import {ask,closeAll,closeSheet,sheets,topSheet} from '../core/sheets.js';
 import {S,list} from '../core/state.js';
@@ -34,6 +35,7 @@ const ACT={
  wdel:async b=>{if(await ask('Delete this workout? This can\'t be undone.')){const r=await remove('workouts',b.dataset.id,'Workout deleted');if(r)closeSheet()}},
  wmark:async b=>{const w=S.workouts.get(b.dataset.id);if(!w)return;const doc={...w,status:b.dataset.v,updatedAt:nowISO()};if(isDone(doc))doc.completedAt=nowISO();delete doc.id;await save('workouts',w.id,doc,b.dataset.v==='skipped'?'Marked skipped — that\'s okay':'Marked completed')},
  start:b=>guard()&&startWorkout(b.dataset.id),
+ tick:async b=>{if(!guard())return;const w=S.workouts.get(b.dataset.id);if(!w)return;const doc=tickItem(w,+b.dataset.i,nowISO());S.workouts.set(w.id,{...doc,id:w.id});renderBody();await save('workouts',w.id,doc,null)},
  wseg:b=>{S.wseg=b.dataset.v;render()},
  wk:b=>{const n=+b.dataset.v;S.wk=n?addDays(S.wk||wkStart(todayStr()),n):null;renderBody()},
  dnew:()=>guard()&&drillEditor(),dopen:b=>drillDetail(b.dataset.id),

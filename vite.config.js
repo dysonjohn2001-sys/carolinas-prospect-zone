@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
@@ -23,10 +25,36 @@ const allowBackend = {
   },
 };
 
+/*
+ * The offline shell. After a build, list the site's own files, make a version
+ * from their contents, and write sw.js from the template in src/sw.js.
+ */
+const offlineShell = {
+  name: 'cpz-offline-shell',
+  apply: 'build',
+  closeBundle() {
+    const outDir = path.resolve(process.env.CPZ_OUT_DIR || 'dist');
+    if (!fs.existsSync(outDir)) return;
+    const files = fs
+      .readdirSync(outDir, { recursive: true })
+      .map((f) => String(f).split(path.sep).join('/'))
+      .filter((f) => fs.statSync(path.join(outDir, f)).isFile() && !f.endsWith('.map') && f !== 'sw.js')
+      .sort();
+    const hash = crypto.createHash('sha256');
+    for (const f of files) hash.update(f).update(fs.readFileSync(path.join(outDir, f)));
+    const list = ['./', ...files.filter((f) => f !== 'index.html').map((f) => './' + f)];
+    const sw = fs
+      .readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8')
+      .replace("'__CPZ_FILES__'", JSON.stringify(list))
+      .replace('__CPZ_VERSION__', hash.digest('hex').slice(0, 16));
+    fs.writeFileSync(path.join(outDir, 'sw.js'), sw);
+  },
+};
+
 export default defineConfig({
   /* Relative paths, so the build works at any GitHub Pages address. */
   base: './',
-  plugins: [allowBackend],
+  plugins: [allowBackend, offlineShell],
   build: {
     target: 'es2022',
     sourcemap: true,
