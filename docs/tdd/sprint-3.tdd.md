@@ -50,7 +50,8 @@ Every removal failed at least one test.
 | A 699 MB file uploads whole | `upload.spec.js` with `CPZ_BIG=1`. Run once on 2026-12-23: 70 parts, 39 seconds to a local bucket |
 
 Totals after this sprint: 214 unit and Worker tests, 60 phone-size browser
-tests and 1 that runs only with `CPZ_BIG=1`.
+tests and 1 that runs only with `CPZ_BIG=1`. In CI 59 phone tests run: the
+runner has no `ffmpeg`, so the sound test is skipped there.
 
 ## Looked at
 

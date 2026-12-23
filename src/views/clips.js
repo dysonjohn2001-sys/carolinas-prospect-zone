@@ -138,7 +138,8 @@ async function sendWithCard(blob,opts,stEl,title){
 }
 /* The privacy page promises that a parent or guardian is asked before a child's clip is stored. This is where they are asked. */
 async function guardianAgreed(){
- let c;try{c=await assets.consent()}catch(e){toast(e&&e.status?e.message:'No connection. Nothing was uploaded.','err');return false}
+ /* A backend from before video storage answers 404 here: say what that means instead of "Not found". */
+ let c;try{c=await assets.consent()}catch(e){toast(e&&e.status===404?"Video storage isn't turned on yet.":e&&e.status?e.message:'No connection. Nothing was uploaded.',e&&e.status===404?'warn':'err');return false}
  if(c.video)return true;
  if(!c.canGive){toast('A parent or guardian has to agree before video of this player is stored. Ask them to add the first clip.','warn');return false}
  const who=(S.account&&S.account.player)||'this player';

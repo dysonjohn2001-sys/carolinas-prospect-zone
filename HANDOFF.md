@@ -314,7 +314,11 @@ Plan: [docs/plans/sprint-3.plan.md](docs/plans/sprint-3.plan.md). Evidence:
 - The phone tests need the two test builds first: `npm run build:demo` and
   `npm run build:team`. `npm run check` does it all in order.
 - `CPZ_BIG=1` adds the 699 MB upload to the phone tests. The sound test needs
-  `ffmpeg` and is skipped without it.
+  `ffmpeg` and is skipped without it. The CI runner has none, so in CI both are
+  skipped (59 phone tests run); the sound test has only run locally, in Chrome.
+- **Order for going live:** turn on R2 and make the bucket, apply migration
+  `0002` and deploy the Worker, then merge the Sprint 3 pull request. If the
+  site is merged first, adding a clip says "Video storage isn't turned on yet."
 - Ports used by the tests: 4173 (demo build), 4174 (signed-in build), 8788 (local
   Worker), 8789 (test-only reset, seed and count commands).
 - The signed-in test files share one backend, so that project runs one file at a
