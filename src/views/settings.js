@@ -11,7 +11,6 @@ import {pend,savePend} from '../store/pending.js';
 import {updSync} from '../store/sync.js';
 import {assets} from '../store/services.js';
 import {retryPend,save} from '../store/writes.js';
-import {mb} from '../video/shrink.js';
 import {importSheet} from './import.js';
 
 export function settingsSheet(){
@@ -37,12 +36,21 @@ export function settingsSheet(){
   if(x.dataset.x==='vcsv')exportFile(`prospect-zone-video-library-${stamp}.csv`,videosCSV());
   if(x.dataset.x==='all')exportFile(`prospect-zone-backup-${stamp}.json`,JSON.stringify({exportedAt:nowISO(),timeZone:TZ,...Object.fromEntries(COLLS.map(c=>[c,list(c)]))},null,2));});
 }
-/* How full the team's shared video storage is. Warnings start at 70% and say what happens next. */
-const gb=b=>b<1073741824?mb(b):(b/1073741824).toFixed(1)+' GB';
+/*
+ * How full the team's shared video storage is. Sizes are in the gigabytes the
+ * storage provider bills in (1 GB = 1,000,000,000 bytes). The app stops at its
+ * own limit, well under the free 10 GB, and says so here.
+ */
+const size=b=>b<1e9?Math.round(b/1e6)+' MB':(b/1e9).toFixed(1)+' GB';
 export function meterCard(m){
  const pct=Math.min(100,Math.round(m.usedBytes/m.poolBytes*100));
- const note=m.level==='nearly_full'?'Storage is nearly full. Delete clips you no longer need. Old full-size videos are removed first; small copies stay.':m.level==='filling'?'Storage is filling up. The oldest full-size videos are removed first; small copies stay.':'';
- return `<section class="cz-card" data-level="${esc(m.level)}"><p><b>${esc(gb(m.usedBytes))} of ${esc(gb(m.poolBytes))} used</b> (${pct}%) · ${m.files} file${m.files===1?'':'s'}</p><div class="prog"><i style="animation:none;margin:0;width:${pct}%"></i></div>${note?`<p class="cz-fix" style="margin:0">${esc(note)}</p>`:''}<p class="cz-caption">Full-size videos: ${esc(gb(m.originalsBytes))} of ${esc(gb(m.originalsPoolBytes))}. Each is kept up to 60 days unless starred.</p><p class="cz-caption">${m.lastBackupAt?'Last weekly backup of the team\'s records: '+esc(new Date(m.lastBackupAt).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric',year:'numeric'}))+'.':'No backup of the team\'s records has been written yet. The first one is written overnight.'}</p></section>`;
+ const day=t=>new Date(t).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric',year:'numeric'});
+ const note=m.locked?'Uploads are locked: storage is close to its limit. Delete clips you no longer need. Uploads open again after the next nightly check.':m.level==='nearly_full'?'Storage is nearly full. Delete clips you no longer need. Old full-size videos are removed first; small copies stay.':m.level==='filling'?'Storage is filling up. The oldest full-size videos are removed first; small copies stay.':'';
+ return `<section class="cz-card" data-level="${esc(m.locked?'locked':m.level)}"><p><b>${esc(size(m.usedBytes))} of ${esc(size(m.poolBytes))} used</b> (${pct}%) · ${m.files} file${m.files===1?'':'s'}</p><div class="prog"><i style="animation:none;margin:0;width:${pct}%"></i></div>${note?`<p class="cz-fix" style="margin:0">${esc(note)}</p>`:''}
+ <p class="cz-caption">The app stops at ${esc(size(m.poolBytes))} so the free ${esc(size(m.freeTierBytes))} is never reached. ${m.checkedAt?`Checked against the storage itself on ${esc(day(m.checkedAt))}: ${esc(size(m.bucketBytes))} there.`:'The first nightly check has not run yet.'}</p>
+ <p class="cz-caption">Full-size videos: ${esc(size(m.originalsBytes))} of ${esc(size(m.originalsPoolBytes))}. Each is kept up to 60 days unless starred.</p>
+ <p class="cz-caption">Uploads this month: ${Number(m.opsThisMonth).toLocaleString('en-US')} of ${Number(m.opsLimit).toLocaleString('en-US')} storage steps.</p>
+ <p class="cz-caption">${m.lastBackupAt?'Last weekly backup of the team\'s records: '+esc(day(m.lastBackupAt))+'.':'No backup of the team\'s records has been written yet. The first one is written overnight.'}</p></section>`;
 }
 export function syncInfo(){
  const ps=Object.entries(pend);

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { parseRange } from '../../api/src/files.js';
+import { limits, parseRange } from '../../api/src/files.js';
 import { APP_URL, makeWorld, startApi } from './harness.js';
 
 /*
@@ -124,7 +124,7 @@ describe('uploading in parts', () => {
     expect((await part(3, data.subarray(2 * PART))).status).toBe(200);
     expect((await part(1, data.subarray(0, PART))).status).toBe(200);
     expect((await part(2, data.subarray(PART, PART + 100))).json.error.code).toBe('bad_part');
-    expect((await part(3, data.subarray(0, PART))).json.error.code).toBe('bad_part');
+    expect((await part(3, data.subarray(0, 12346))).json.error.code).toBe('bad_part');
     expect((await part(4, data.subarray(0, 10))).status).toBe(404);
     expect((await part(0, data.subarray(0, 10))).status).toBe(404);
 
@@ -144,7 +144,8 @@ describe('uploading in parts', () => {
     expect(days).toBeGreaterThan(59.9);
     expect(days).toBeLessThan(60.1);
     expect((await api.call(`${base()}/${id}/complete`, { method: 'POST', token: w.parentA })).status).toBe(200);
-    expect((await api.call(`${base()}/${id}/parts/1`, { method: 'PUT', token: w.parentA, raw: data.subarray(0, PART) })).json.error.code).toBe('already_done');
+    /* A small body: a refusal that comes before a large body is read can cut the test's own connection. */
+    expect((await api.call(`${base()}/${id}/parts/1`, { method: 'PUT', token: w.parentA, raw: data.subarray(0, 10) })).json.error.code).toBe('already_done');
 
     const link = await api.call(`${base()}/${id}/link`, { method: 'POST', token: w.coach });
     expect(link.status).toBe(200);
@@ -208,7 +209,7 @@ describe('uploading in parts', () => {
     expect((await api.call(`/v1/teams/${w.team}/storage`, { token: w.stranger })).status).toBe(403);
     expect((await api.call(`/v1/teams/${w.otherTeam}/storage`, { token: w.owner })).status).toBe(403);
     const meter = await api.call(`/v1/teams/${w.team}/storage`, { token: w.coach });
-    expect(meter.json).toMatchObject({ usedBytes: data.length, originalsBytes: data.length, poolBytes: 9 * 1024 * MIB, originalsPoolBytes: 6 * 1024 * MIB, files: 1, level: 'ok' });
+    expect(meter.json).toMatchObject({ usedBytes: data.length, originalsBytes: data.length, poolBytes: 8e9, originalsPoolBytes: 5e9, files: 1, level: 'ok' });
   });
 
   it('stars only full-size videos, five to a player', async () => {
@@ -300,6 +301,116 @@ describe('the shared storage pool', () => {
     expect(a.status).toBe(201);
     const b = await small.call(`/v1/teams/${sw.team}/players/${sw.playerA}/files`, { method: 'POST', token: sw.owner, body: video(20 * MIB) });
     expect(b.status).toBe(507);
+  });
+});
+
+describe('never reaching the free 10 GB', () => {
+  /* A small world: 40 MiB in all, 25 MiB of it for full-size videos, a lock at 45 MiB, 40 write operations a month, no grace for orphans. */
+  let g;
+  let gw;
+  const gbase = () => `/v1/teams/${gw.team}/players/${gw.playerA}/files`;
+  const gstart = (body) => g.call(gbase(), { method: 'POST', token: gw.owner, body });
+  const meter = async () => (await g.call(`/v1/teams/${gw.team}/storage`, { token: gw.owner })).json;
+  const month = () => 'ops_a:' + new Date().toISOString().slice(0, 7);
+  beforeAll(async () => {
+    g = await startApi({ env: { POOL_BYTES: String(40 * MIB), ORIGINALS_BYTES: String(25 * MIB), LOCK_BYTES: String(45 * MIB), OPS_A_LIMIT: '40', ORPHAN_GRACE_MS: '0' } });
+    gw = await makeWorld(g);
+    await agree(g, gw, gw.owner, gw.playerA);
+  });
+  afterAll(() => g.dispose());
+
+  it('the real ceilings leave room under the free tier, counted in the same gigabytes Cloudflare bills in', () => {
+    const lim = limits({});
+    expect(lim.freeTier).toBe(10_000_000_000);
+    expect([lim.pool, lim.originals, lim.lockAt]).toEqual([8_000_000_000, 5_000_000_000, 9_000_000_000]);
+    expect(lim.originals).toBeLessThan(lim.pool);
+    expect(lim.pool).toBeLessThan(lim.lockAt);
+    expect(lim.lockAt).toBeLessThan(lim.freeTier);
+    expect(lim.opsA).toBe(500_000);
+    /* A typo in a variable cannot raise a ceiling to nothing. */
+    expect(limits({ POOL_BYTES: 'lots', LOCK_BYTES: '-1', OPS_A_LIMIT: '0' })).toMatchObject({ pool: 8e9, lockAt: 9e9, opsA: 500_000 });
+  });
+
+  it('six uploads starting at the same moment cannot be promised more room than there is', async () => {
+    const tries = await Promise.all(Array.from({ length: 6 }, () => gstart(video(10 * MIB, 'playback'))));
+    const codes = tries.map((r) => r.status).sort();
+    expect(codes).toEqual([201, 201, 201, 201, 507, 507]);
+    expect((await g.sql('select coalesce(sum(bytes), 0) as n from files'))[0].n).toBe(40 * MIB);
+    expect(tries.find((r) => r.status === 507).json.error.code).toBe('pool_full');
+    for (const r of tries.filter((t) => t.status === 201)) await g.call(`${gbase()}/${r.json.id}`, { method: 'DELETE', token: gw.owner });
+
+    /* The same for the full-size share: 25 MiB holds two of these, however many ask at once. */
+    const originals = await Promise.all(Array.from({ length: 4 }, () => gstart(video(10 * MIB))));
+    expect(originals.map((r) => r.status).sort()).toEqual([201, 201, 507, 507]);
+    expect((await g.sql("select coalesce(sum(bytes), 0) as n from files where kind = 'original'"))[0].n).toBe(20 * MIB);
+    for (const r of originals.filter((t) => t.status === 201)) await g.call(`${gbase()}/${r.json.id}`, { method: 'DELETE', token: gw.owner });
+  });
+
+  it('the nightly check measures the bucket itself, removes what nobody owns, and counts the backups', async () => {
+    const bucket = await g.bucket();
+    const real = await (async () => {
+      const saved = w;
+      w = gw;
+      return upload(g, gw.owner, bytesOf(2 * MIB, 31), { kind: 'playback' }).finally(() => (w = saved));
+    })();
+    await bucket.put(`team/${gw.team}/player/${gw.playerA}/left-behind/original`, bytesOf(5 * MIB, 32));
+    await bucket.put('backups/cpz-2000-01-01.json', bytesOf(3 * MIB, 33));
+    await g.runTimer();
+    const keys = (await bucket.list()).objects.map((o) => o.key);
+    expect(keys.some((k) => k.includes('left-behind'))).toBe(false);
+    expect(keys.some((k) => k.includes(real.id))).toBe(true);
+    expect(keys).toContain('backups/cpz-2000-01-01.json');
+    const m = await meter();
+    expect(m.otherBytes).toBeGreaterThanOrEqual(3 * MIB);
+    expect(m.otherBytes).toBeLessThan(4 * MIB);
+    expect(m.bucketBytes).toBe(2 * MIB + m.otherBytes);
+    expect(m.usedBytes).toBe(2 * MIB + m.otherBytes);
+    expect(Date.now() - new Date(m.checkedAt)).toBeLessThan(60_000);
+    expect(m).toMatchObject({ locked: false, freeTierBytes: 10e9, opsLimit: 40 });
+    /* The backups take room from the pool: 2 + about 3 + 32 fits in 40, and 4 more does not. Without the backups counted it would. */
+    const big = await gstart(video(32 * MIB, 'playback'));
+    expect(big.status).toBe(201);
+    expect((await gstart(video(4 * MIB, 'playback'))).json.error.code).toBe('pool_full');
+    await g.call(`${gbase()}/${big.json.id}`, { method: 'DELETE', token: gw.owner });
+  });
+
+  it('if the bucket is ever found near its limit, uploads lock until it is not', async () => {
+    const bucket = await g.bucket();
+    await bucket.put('backups/zz-too-much.bin', bytesOf(46 * MIB, 34));
+    await g.runTimer();
+    expect((await meter()).locked).toBe(true);
+    const refused = await gstart({ kind: 'poster', bytes: 1000, contentType: 'image/jpeg' });
+    expect(refused.status).toBe(507);
+    expect(refused.json.error.code).toBe('storage_locked');
+    expect(refused.json.error.message).toMatch(/locked because it is close to its limit/);
+    /* Playing and deleting still work while it is locked. */
+    const id = (await g.call(gbase(), { token: gw.owner })).json.files[0].id;
+    expect((await g.call(`${gbase()}/${id}/link`, { method: 'POST', token: gw.owner })).status).toBe(200);
+
+    await bucket.delete('backups/zz-too-much.bin');
+    await g.runTimer();
+    expect((await meter()).locked).toBe(false);
+    expect((await gstart({ kind: 'poster', bytes: 1000, contentType: 'image/jpeg' })).status).toBe(201);
+  });
+
+  it('a month of write operations has a ceiling too, and every one is counted', async () => {
+    await g.sql('delete from file_parts');
+    await g.sql('delete from files');
+    await g.sql('delete from kept_values where name = ?1', month());
+    const saved = w;
+    w = gw;
+    const one = await upload(g, gw.owner, bytesOf(4000, 41), { kind: 'playback' }).finally(() => (w = saved));
+    expect(one.status).toBe(200);
+    /* Start, one part, finish. */
+    expect((await meter()).opsThisMonth).toBe(3);
+
+    await g.sql('update kept_values set value = ?2 where name = ?1', month(), '38');
+    const refused = await gstart(video(4000, 'playback'));
+    expect(refused.status).toBe(429);
+    expect(refused.json.error).toEqual({ code: 'ops_budget', message: "The team has reached this month's upload limit. Uploads open again on the 1st." });
+    /* A new month starts from nothing. */
+    await g.sql("update kept_values set name = 'ops_a:2000-01' where name = ?1", month());
+    expect((await gstart(video(4000, 'playback'))).status).toBe(201);
   });
 });
 

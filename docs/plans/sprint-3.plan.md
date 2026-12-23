@@ -9,8 +9,9 @@
 
 A clip of up to 700 MB uploads whole, in resumable 10 MiB parts, to one private
 Cloudflare R2 bucket. The phone also makes a small 720p copy with sound and a
-still frame. Clips play through one-hour links. Storage is a shared 9 GB pool
-with clear rules, so nothing is ever billed.
+still frame. Clips play through one-hour links. Storage is a shared 8 GB pool
+with clear rules and five separate safeguards, so the free 10 GB is never
+reached and nothing is ever billed.
 
 ## Changed from the spec
 
@@ -31,7 +32,8 @@ with clear rules, so nothing is ever billed.
    arrived are never asked for again.
 4. Who can reach a file is the same rule as for records (`canUsePlayer`): the
    team's coaches and that player's own guardians. A second family gets nothing.
-5. The pool: 9 GB in all, 6 GB of it for originals. An original lives up to 60
+5. The pool: 8 GB in all, 5 GB of it for originals (see "Staying under the
+   free 10 GB"). An original lives up to 60
    days. When the originals' share is full the oldest unstarred one is removed;
    its small copy and reviews stay. Up to 5 stars per player. When nothing can
    be removed the upload is refused in words.
@@ -60,9 +62,40 @@ How a clip is stored:
 | Video up to 30 MB | `playback` (it is its own small copy) and a `poster` | Until deleted |
 | Video over 30 MB, up to 700 MB | `original`, then a `playback` copy made on the phone, and a `poster` | Original up to 60 days; the rest until deleted |
 
-Capacity: 10 GB free holds 14 full-size originals. The app's own cap is 9 GB:
-3 GB for small copies and backups (about 300 clips at 10 MB), 6 GB for
-originals (8 files of 700 MB, or about 60 of 100 MB).
+Capacity: the app's own ceiling is 8 GB: 3 GB for small copies and backups
+(about 300 clips at 10 MB) and 5 GB for originals (6 files of 700 MB, or about
+50 of 100 MB).
+
+## Staying under the free 10 GB
+
+Added on 2026-12-23 at the head coach's request: R2 is used only if the free
+10 GB can never be reached.
+
+How Cloudflare bills R2 (its pricing page, read 2026-12-23): 10 GB-months of
+Standard storage, 1 million write operations and 10 million read operations
+are free each month. A GB-month is the average of each day's **peak** storage,
+and usage is rounded **up** to the next whole GB, so 10.1 would be billed as
+11. Deletes and downloads are free. There is no spending cap to switch on; the
+only tool on Cloudflare's side is an email alert.
+
+| # | Safeguard | What it does |
+| --- | --- | --- |
+| 1 | A ceiling of 8 GB, counted before upload | An upload is counted at its full size the moment it starts, in the gigabytes Cloudflare bills in. One database statement checks the room and takes it, so uploads starting together cannot both get the last of it. |
+| 2 | Automatic removal | Originals leave at 60 days; the oldest unstarred one leaves early when the 5 GB share is full; uploads abandoned for 7 days are cleared. |
+| 3 | A nightly check of the bucket itself | The Worker lists what is really stored, removes anything no record owns, and counts the backups against the ceiling. A fault in the counting cannot fill the bucket unseen. |
+| 4 | A lock at 9 GB | If the nightly check ever finds 9 GB or more, every new upload is refused until a later check finds room. Playing and deleting keep working. |
+| 5 | A ceiling on write operations | 500,000 a month, half of what is free. Every start, part, finish, backup and listing is counted. |
+
+Outside the app: a budget alert in the Cloudflare dashboard emails the account
+owner if any spend at all is projected (`docs/setup/backend.md`).
+
+Why read operations need no counter: every read passes through the Worker, and
+the free Worker plan stops at 100,000 requests a day, which is about 3 million
+a month against 10 million free.
+
+What would have to go wrong to be billed: safeguard 1 would have to miscount
+by more than 1 GB, **and** the nightly check would have to miss it for long
+enough that the month's average passed 10 GB.
 
 ## Acceptance checks (written before any code)
 
@@ -72,6 +105,7 @@ originals (8 files of 700 MB, or about 60 of 100 MB).
 - [ ] No upload without a guardian's yes; a coach cannot give it; taking it back deletes that player's files and nobody else's.
 - [ ] A link works for an hour and then does not; the database holds only its hash.
 - [ ] A full originals share removes the oldest unstarred original and keeps its small copy; all starred means a refusal in words.
+- [ ] The ceilings are 8, 5 and 9 billion bytes, all under 10; uploads starting together cannot overshoot; the nightly check removes an unowned object, counts backups, and locks and unlocks; the month's write operations are counted and capped.
 - [ ] The timer: past-60-day originals go, starred ones stay, week-old unfinished uploads go, one backup a week.
 - [ ] Each access and limit rule is removed on purpose once and a test fails.
 - [ ] On a phone-size browser: upload, pause, resume, a dropped connection, a reload mid-upload, cancel, play, star, delete, the meter.
@@ -87,4 +121,4 @@ originals (8 files of 700 MB, or about 60 of 100 MB).
 | Making the small copy differs by phone | Two ways plus a fallback to the original. The head coach's iPhone is the real test. |
 | A phone locks mid-upload | The screen is kept awake where the browser allows; otherwise the upload pauses itself and resumes on a tap or when the connection returns. |
 | The weekly backup outgrows the free plan's CPU time | It is one JSON file of a single team's records. The meter shows the date of the last backup, so a missed one is visible. |
-| The free pool fills | Automatic removal of the oldest unstarred original; a meter; a refusal in words. Paid storage can be added later if the team ever wants it. |
+| The free 10 GB is reached and the card is charged | Five safeguards in the app and an alert at Cloudflare (see "Staying under the free 10 GB"). |

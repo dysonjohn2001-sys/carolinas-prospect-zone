@@ -32,6 +32,14 @@ Every removal failed at least one test.
 | No upload without a guardian's yes | 3 |
 | Only a guardian can say yes or no | 1 |
 | Taking the yes back deletes the files | 10 |
+| The pool's ceiling in the one-statement check | 5 |
+| The full-size share's ceiling in the one-statement check | 6 |
+| Backups count against the ceiling | 1 |
+| Uploads are refused while storage is locked | 2 |
+| The nightly check locks at the lock line | 2 |
+| The nightly check removes an object nobody owns | 1 |
+| The month's ceiling on write operations | 1 |
+| Each part is counted as a write operation | 1 |
 
 ## What the tests cover
 
@@ -43,13 +51,14 @@ Every removal failed at least one test.
 | Consent: nothing stored without it; a coach cannot give it; taking it back deletes that player's files only | `files.test.js`; `upload.spec.js` |
 | Links: one hour, hash only, a made-up one never works | `files.test.js` |
 | Pool: oldest unstarred original removed, small copy kept, all starred refused in words, an unfinished upload holds its room | `files.test.js` (a 25 MiB originals share inside a 40 MiB pool) |
+| Never reaching the free 10 GB: the real ceilings (8, 5 and 9 billion bytes); six uploads at once cannot overshoot; the nightly check measures the bucket, removes an unowned object, counts backups, locks and unlocks; write operations counted and capped | `files.test.js`, "never reaching the free 10 GB" (5 tests) |
 | Daily timer: retire, clear, one backup a week, backup has no sessions or link tokens | `files.test.js` |
 | Upload client: three at a time, retry, self-pause on a dead connection, pause, resume, resume after a reload, wrong file refused, cancel | `file-store.test.js` (12 tests) |
 | On a phone: store, play from a link, delete; pause; a connection cut for a few seconds; a reload mid-upload and finishing from the same file; cancel; star; the meter | `upload.spec.js` |
 | A 1080p clip over 30 MB with a tone gets a small copy under 30 MB, 1280 pixels or less, that plays with decoded audio | `upload.spec.js` (needs `ffmpeg`; skipped without it) |
 | A 699 MB file uploads whole | `upload.spec.js` with `CPZ_BIG=1`. Run once on 2026-12-23: 70 parts, 39 seconds to a local bucket |
 
-Totals after this sprint: 214 unit and Worker tests, 60 phone-size browser
+Totals after this sprint: 219 unit and Worker tests, 60 phone-size browser
 tests and 1 that runs only with `CPZ_BIG=1`. In CI 59 phone tests run: the
 runner has no `ffmpeg`, so the sound test is skipped there.
 
@@ -87,5 +96,6 @@ Before these, R2 has to be on and the bucket made (see
 6. When it finishes, "Making the small copy" appears. Let it run. Open the
    clip: the small copy plays with sound; "Original quality" switches.
 7. Tap "Star to keep it".
-8. Settings: "Team video storage" shows how much is used.
+8. Settings: "Team video storage" shows how much is used, out of 8.0 GB, and
+   says the free 10 GB is never reached.
 9. Delete a clip. It is gone from the list.

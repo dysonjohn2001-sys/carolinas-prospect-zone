@@ -24,7 +24,8 @@ import { canUsePlayer } from './data.js';
 import { HttpError, json, later, now, randomToken, readJson, sha256Hex } from './util.js';
 
 const MIB = 1024 * 1024;
-const GIB = 1024 * MIB;
+/* Storage is counted the way Cloudflare bills it: a GB is 1,000,000,000 bytes. */
+const GB = 1e9;
 const DAY = 24 * 60 * 60 * 1000;
 const FILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -38,8 +39,21 @@ export function limits(env) {
     maxUpload: n('MAX_UPLOAD_BYTES', 700 * MIB),
     maxSmall: n('MAX_SMALL_BYTES', 32 * MIB),
     partBytes: n('PART_BYTES', 10 * MIB),
-    pool: n('POOL_BYTES', 9 * GIB),
-    originals: n('ORIGINALS_BYTES', 6 * GIB),
+    /*
+     * R2's free tier is 10 GB and 1 million write operations a month. The app
+     * stops well short of both, so nothing is ever billed:
+     *   pool      everything the app will store, checked before each upload starts
+     *   originals the share of the pool for full-size videos
+     *   lockAt    if the bucket itself is ever found to hold this much, uploads lock
+     *   opsA      write operations allowed in a calendar month (half the free million)
+     */
+    freeTier: 10 * GB,
+    pool: n('POOL_BYTES', 8 * GB),
+    originals: n('ORIGINALS_BYTES', 5 * GB),
+    lockAt: n('LOCK_BYTES', 9 * GB),
+    opsA: n('OPS_A_LIMIT', 500_000),
+    /* An object nobody owns is removed by the nightly check once it is this old. */
+    orphanGraceMs: env.ORPHAN_GRACE_MS !== undefined && Number(env.ORPHAN_GRACE_MS) >= 0 ? Number(env.ORPHAN_GRACE_MS) : DAY,
     originalDays: 60,
     stars: 5,
     linkMs: 60 * 60 * 1000,
@@ -86,6 +100,15 @@ async function fileRow(env, { teamId, playerId, id }) {
   return f;
 }
 
+/* Single values the Worker keeps between requests: the month's operation count, what the nightly check found, the lock. */
+const kept = async (env, name) => (await env.DB.prepare('select value from kept_values where name = ?1').bind(name).first())?.value ?? null;
+const keep = (env, name, value) =>
+  env.DB.prepare('insert into kept_values (name, value, updated_at) values (?1, ?2, ?3) on conflict (name) do update set value = excluded.value, updated_at = excluded.updated_at').bind(name, String(value), now());
+const opsKey = (at = now()) => 'ops_a:' + at.slice(0, 7);
+/* Count write operations against the bucket (R2 "Class A"): starting an upload, each part, finishing, a backup, a listing. Deletes are free. */
+const countOps = (env, n = 1) =>
+  env.DB.prepare('insert into kept_values (name, value, updated_at) values (?1, ?2, ?3) on conflict (name) do update set value = cast(value as integer) + ?2, updated_at = excluded.updated_at').bind(opsKey(), n, now());
+
 /* Remove a file's bytes and its row. An unfinished upload is aborted so its parts stop counting. */
 async function removeFile(env, f) {
   const b = bucket(env);
@@ -107,9 +130,10 @@ async function removeFile(env, f) {
 const sum = async (env, where) => (await env.DB.prepare(`select coalesce(sum(bytes), 0) as n from files where ${where}`).first()).n;
 
 /*
- * Make room in the shared pool, or refuse. Originals share one part of the
+ * Make room in the shared pool where it can. Originals share one part of the
  * pool; when it is full the oldest unstarred original goes first. Its playback
- * copy and its reviews stay. Returns how many originals were removed.
+ * copy and its reviews stay. Returns how many originals were removed. It only
+ * frees room: the ceilings are enforced where the row is written, in start().
  */
 async function makeRoom(env, kind, bytes) {
   const lim = limits(env);
@@ -118,16 +142,12 @@ async function makeRoom(env, kind, bytes) {
     for (;;) {
       if ((await sum(env, "kind = 'original'")) + bytes <= lim.originals) break;
       const oldest = await env.DB.prepare("select * from files where kind = 'original' and status = 'ready' and starred = 0 order by created_at, id limit 1").first();
-      if (!oldest) {
-        throw new HttpError(507, 'pool_full', 'Team storage for full-size videos is full and every one left is starred or still uploading. Save the small copy only, or remove a star.');
-      }
+      /* Nothing left that may be removed. The statement in start() refuses the upload. */
+      if (!oldest) break;
       await removeFile(env, oldest);
       removed++;
       console.log(JSON.stringify({ event: 'original_removed_for_room', file: oldest.id }));
     }
-  }
-  if ((await sum(env, '1 = 1')) + bytes > lim.pool) {
-    throw new HttpError(507, 'pool_full', 'Team storage is full. Delete some clips, then try again.');
   }
   return removed;
 }
@@ -175,15 +195,51 @@ async function start(request, env, user, scope) {
   if (bytes > max) throw new HttpError(413, 'too_large', `That file is ${mb(bytes)}. The limit is ${mb(max)}.`);
   const name = typeof body?.name === 'string' ? body.name.slice(0, 120) : '';
 
-  const removed = await makeRoom(env, kind, bytes);
+  /* The nightly check found the bucket holding more than it should. Nothing new goes in until it does not. */
+  if (await kept(env, 'storage_lock')) {
+    throw new HttpError(507, 'storage_locked', 'Team storage is locked because it is close to its limit. The head coach needs to delete some clips; uploads open again after the next nightly check.');
+  }
+  /* A month's write operations stay under half of what is free. */
   const f = { id: crypto.randomUUID(), team_id: scope.teamId, player_id: scope.playerId, kind, bytes, part_bytes: lim.partBytes };
-  const upload = await bucket(env).createMultipartUpload(key(f), { httpMetadata: { contentType: type } });
-  await env.DB.prepare(
+  const opsUsed = Number((await kept(env, opsKey())) || 0);
+  if (opsUsed + partCount(f) + 2 > lim.opsA) {
+    throw new HttpError(429, 'ops_budget', "The team has reached this month's upload limit. Uploads open again on the 1st.");
+  }
+  bucket(env);
+  const removed = await makeRoom(env, kind, bytes);
+  /*
+   * The ceiling. One statement checks the room and takes it, so two uploads
+   * starting at the same moment can never both be given the last of it. An
+   * upload counts at its full size from this moment, before a byte arrives.
+   * What the bucket holds that is not a file here (the backups) counts too.
+   */
+  const other = Number((await kept(env, 'bucket_other_bytes')) || 0);
+  const took = await env.DB.prepare(
     `insert into files (id, team_id, player_id, kind, content_type, bytes, name, status, upload_id, part_bytes, created_by, created_at)
-     values (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'uploading', ?8, ?9, ?10, ?11)`,
+     select ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'uploading', null, ?8, ?9, ?10
+      where (select coalesce(sum(bytes), 0) from files) + ?6 + ?11 <= ?12
+        and (?4 <> 'original' or (select coalesce(sum(bytes), 0) from files where kind = 'original') + ?6 <= ?13)`,
   )
-    .bind(f.id, f.team_id, f.player_id, kind, type, bytes, name, upload.uploadId, lim.partBytes, user.id, now())
+    .bind(f.id, f.team_id, f.player_id, kind, type, bytes, name, lim.partBytes, user.id, now(), other, lim.pool, lim.originals)
     .run();
+  if (!took.meta.changes) {
+    const share = kind === 'original' && (await sum(env, "kind = 'original'")) + bytes > lim.originals;
+    throw new HttpError(
+      507,
+      'pool_full',
+      share
+        ? 'Team storage for full-size videos is full and every one left is starred or still uploading. Save the small copy only, or remove a star.'
+        : 'Team storage is full. Delete some clips, then try again.',
+    );
+  }
+  let upload;
+  try {
+    upload = await bucket(env).createMultipartUpload(key(f), { httpMetadata: { contentType: type } });
+  } catch (e) {
+    await env.DB.prepare('delete from files where id = ?1').bind(f.id).run();
+    throw e;
+  }
+  await env.DB.batch([env.DB.prepare('update files set upload_id = ?2 where id = ?1').bind(f.id, upload.uploadId), countOps(env)]);
   return json({ id: f.id, partBytes: lim.partBytes, parts: partCount(f), done: [], removedOriginals: removed }, 201);
 }
 
@@ -201,9 +257,10 @@ async function putPart(request, env, f, nText) {
   const length = Number(request.headers.get('content-length'));
   if (length !== expected || !request.body) throw bad('That part is the wrong size.', 'bad_part');
   const part = await bucket(env).resumeMultipartUpload(key(f), f.upload_id).uploadPart(n, request.body);
-  await env.DB.prepare('insert into file_parts (file_id, n, etag, bytes) values (?1, ?2, ?3, ?4) on conflict (file_id, n) do update set etag = excluded.etag, bytes = excluded.bytes')
-    .bind(f.id, n, part.etag, expected)
-    .run();
+  await env.DB.batch([
+    env.DB.prepare('insert into file_parts (file_id, n, etag, bytes) values (?1, ?2, ?3, ?4) on conflict (file_id, n) do update set etag = excluded.etag, bytes = excluded.bytes').bind(f.id, n, part.etag, expected),
+    countOps(env),
+  ]);
   return json({ ok: true, n });
 }
 
@@ -213,6 +270,7 @@ async function complete(env, f) {
   if (rows.length !== partCount(f)) throw new HttpError(409, 'parts_missing', 'Some of the file has not arrived yet.');
   const b = bucket(env);
   await b.resumeMultipartUpload(key(f), f.upload_id).complete(rows.map((r) => ({ partNumber: r.n, etag: r.etag })));
+  await countOps(env).run();
   const head = await b.head(key(f));
   if (!head || head.size !== f.bytes) {
     await removeFile(env, { ...f, status: 'ready' });
@@ -283,7 +341,8 @@ export async function storage(env, user, teamId) {
   const m = await env.DB.prepare('select role from team_members where team_id = ?1 and user_id = ?2').bind(teamId, user.id).first();
   if (!m || (m.role !== 'head_coach' && m.role !== 'coach')) throw noAccess();
   const lim = limits(env);
-  const used = await sum(env, 'team_id is not null');
+  const other = Number((await kept(env, 'bucket_other_bytes')) || 0);
+  const used = (await sum(env, 'team_id is not null')) + other;
   const originals = await sum(env, "kind = 'original'");
   const count = (await env.DB.prepare("select count(*) as n from files where status = 'ready'").first()).n;
   const backup = await env.DB.prepare("select value from kept_values where name = 'last_backup_at'").first();
@@ -296,6 +355,15 @@ export async function storage(env, user, teamId) {
     files: count,
     level: share >= 0.9 ? 'nearly_full' : share >= 0.7 ? 'filling' : 'ok',
     lastBackupAt: backup ? backup.value : null,
+    /* What the nightly check measured in the bucket itself, and when. */
+    freeTierBytes: lim.freeTier,
+    lockAtBytes: lim.lockAt,
+    otherBytes: other,
+    bucketBytes: Number((await kept(env, 'bucket_bytes')) || 0),
+    checkedAt: await kept(env, 'bucket_checked_at'),
+    locked: !!(await kept(env, 'storage_lock')),
+    opsThisMonth: Number((await kept(env, opsKey())) || 0),
+    opsLimit: lim.opsA,
   });
 }
 
@@ -354,6 +422,7 @@ async function backup(env, at) {
   for (const t of BACKUP_TABLES) out.tables[t] = (await env.DB.prepare(`select * from ${t}`).all()).results;
   const b = bucket(env);
   await b.put(`backups/cpz-${at.slice(0, 10)}.json`, JSON.stringify(out), { httpMetadata: { contentType: 'application/json' } });
+  await countOps(env, 2).run();
   const all = (await b.list({ prefix: 'backups/' })).objects.map((o) => o.key).sort();
   const extra = all.slice(0, Math.max(0, all.length - limits(env).backupsKept));
   if (extra.length) await b.delete(extra);
@@ -363,13 +432,61 @@ async function backup(env, at) {
 }
 
 /*
+ * The nightly check on the bucket itself. The ceilings in start() count what
+ * the database says is stored; this measures what is really there, so a fault
+ * in the counting cannot quietly fill the bucket.
+ *   - An object no row owns (and that is not a backup) is removed once it is a day old.
+ *   - The bucket's real size, and how much of it is not a file here, are recorded;
+ *     start() counts the second against the pool.
+ *   - If real size plus uploads in flight reaches the lock line, uploads lock.
+ *     The lock lifts by itself at a later check, once there is room again.
+ */
+export async function audit(env, at = now()) {
+  const lim = limits(env);
+  const b = bucket(env);
+  const rows = (await env.DB.prepare('select id, team_id, player_id, kind from files').all()).results;
+  const owned = new Set(rows.map(key));
+  const cutoff = new Date(at).getTime() - lim.orphanGraceMs;
+  const found = { bucketBytes: 0, otherBytes: 0, orphans: 0, locked: false };
+  let lists = 0;
+  let cursor;
+  do {
+    const page = await b.list({ cursor, limit: 1000 });
+    lists++;
+    for (const o of page.objects) {
+      if (owned.has(o.key)) found.bucketBytes += o.size;
+      else if (!o.key.startsWith('backups/') && new Date(o.uploaded).getTime() <= cutoff) {
+        await b.delete(o.key);
+        found.orphans++;
+      } else {
+        found.bucketBytes += o.size;
+        found.otherBytes += o.size;
+      }
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  const inFlight = await sum(env, "status = 'uploading'");
+  found.locked = found.bucketBytes + inFlight >= lim.lockAt;
+  await env.DB.batch([
+    keep(env, 'bucket_bytes', found.bucketBytes),
+    keep(env, 'bucket_other_bytes', found.otherBytes),
+    keep(env, 'bucket_checked_at', at),
+    countOps(env, lists),
+    found.locked ? keep(env, 'storage_lock', at) : env.DB.prepare("delete from kept_values where name = 'storage_lock'"),
+  ]);
+  if (found.locked) console.error(JSON.stringify({ event: 'storage_locked', bucketBytes: found.bucketBytes, inFlight }));
+  return found;
+}
+
+/*
  * The daily job: retire originals past their 60 days (never a starred one),
  * clear uploads abandoned for a week, drop expired links and sign-in leftovers,
- * and write the weekly backup. Returns what it did, for the log and the tests.
+ * write the weekly backup, and check the bucket's real size (audit). Returns
+ * what it did, for the log and the tests.
  */
 export async function housekeeping(env, at = now()) {
   const lim = limits(env);
-  const done = { originals: 0, stale: 0, backup: false };
+  const done = { originals: 0, stale: 0, backup: false, orphans: 0, locked: false };
   if (!env.FILES) return done;
   const due = (await env.DB.prepare("select * from files where kind = 'original' and status = 'ready' and starred = 0 and keep_until < ?1").bind(at).all()).results;
   for (const f of due) {
@@ -393,6 +510,10 @@ export async function housekeeping(env, at = now()) {
     await backup(env, at);
     done.backup = true;
   }
-  console.log(JSON.stringify({ event: 'housekeeping', ...done }));
+  /* Last, so the check sees the bucket as this run leaves it. */
+  const checked = await audit(env, at);
+  done.orphans = checked.orphans;
+  done.locked = checked.locked;
+  console.log(JSON.stringify({ event: 'housekeeping', ...done, bucketBytes: checked.bucketBytes }));
   return done;
 }

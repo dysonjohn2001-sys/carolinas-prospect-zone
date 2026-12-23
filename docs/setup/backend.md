@@ -65,16 +65,53 @@ nowhere else. Not into a chat, an email or this repository.
 
 ## Video storage (R2), once
 
-Clips live in one private R2 bucket. R2 has a free tier of 10 GB, and the app
-caps itself at 9 GB, but Cloudflare asks for a payment card before R2 can be
-turned on.
+Clips live in one private R2 bucket. R2's free tier is 10 GB of storage and
+1 million write operations a month. Cloudflare asks for a payment method
+before R2 can be turned on, and it has no spending cap, so the app keeps
+itself under the free tier (below).
 
 1. Cloudflare dashboard, then **R2 Object Storage**. Add a payment method and
    turn R2 on. Nothing is charged inside the free tier.
-2. Create a bucket named `cpz-files-dev`. Leave public access **off**. No CORS
-   rules and no API tokens are needed: only the Worker reaches the bucket.
-3. Deploy the Worker (below). Its configuration binds the bucket as `FILES`
+2. **Set a budget alert.** Billing, then Billable usage, then **Set Budget
+   Alert**, with the smallest amount it accepts (for example $1). Cloudflare
+   then emails the account owner if any spend at all is projected for the
+   month. It is the one check that does not depend on this app's code.
+3. Create a bucket named `cpz-files-dev` with the **Standard** storage class
+   (the free tier does not cover Infrequent Access). Leave public access
+   **off**. No CORS rules and no API tokens are needed: only the Worker
+   reaches the bucket.
+4. Deploy the Worker (below). Its configuration binds the bucket as `FILES`
    and sets the daily timer.
+
+### How the app stays under the free 10 GB
+
+| Safeguard | Number |
+| --- | --- |
+| The app's ceiling, counted before an upload starts | 8 GB (8,000,000,000 bytes) |
+| Of that, full-size videos | 5 GB |
+| Full-size videos removed | at 60 days, or oldest unstarred first when their share is full |
+| Nightly check of the bucket itself | removes anything no record owns; counts backups |
+| Uploads lock if the bucket is ever found to hold | 9 GB or more |
+| Write operations a month | 500,000 (half of what is free) |
+
+Settings, then "Team video storage" shows all of it: how much is used, what
+the last nightly check found in the bucket, whether uploads are locked, and
+the month's count.
+
+### If the budget alert arrives, or uploads lock
+
+1. Open Settings in the app and read "Team video storage".
+2. Delete clips that are no longer needed, full-size videos first. Deleting is
+   free and takes effect at once.
+3. The lock lifts by itself at the next nightly check (08:17 UTC).
+4. If the numbers in the app and in the Cloudflare dashboard disagree, the
+   dashboard is right. Empty what is not needed from the bucket there, and
+   report it: the app's counting has a fault.
+
+### Once a month (two minutes)
+
+Compare the R2 bucket's size in the Cloudflare dashboard with "Checked against
+the storage itself" in the app. They should match.
 
 Until the bucket exists the app works as before and answers "Video storage
 isn't turned on yet" when someone adds a clip.
@@ -111,7 +148,9 @@ backend and signs in at phone size (`tests/e2e/signin.spec.js`).
 | D1 rows read | 5 million a day | a refresh reads one player's records |
 | D1 rows written | 100,000 a day | one per save |
 | D1 size | 500 MB per database | text records only; video is in R2 |
-| R2 storage | 10 GB | the app stops at 9 GB: 6 GB of full-size videos, 3 GB of small copies and backups |
+| R2 storage | 10 GB | the app stops at 8 GB: 5 GB of full-size videos, 3 GB of small copies and backups; uploads lock at 9 GB |
+| R2 write operations | 1 million a month | the app stops at 500,000 |
+| R2 read operations | 10 million a month | every read passes the Worker, which stops at 100,000 requests a day |
 | Timers | 5 per account | one is used: housekeeping, daily |
 | D1 restore | 7 days, point in time | off-site backup follows in Sprint 3 |
 

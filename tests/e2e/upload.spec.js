@@ -191,7 +191,9 @@ test('a large upload can be paused, survives a dropped connection and a reload, 
   /* The head coach sees the storage meter. */
   await page.keyboard.press('Escape');
   await page.locator('#gearBtn').click();
-  await expect(sheet(page).locator('#meter')).toContainText('128 MB of 9.0 GB used');
+  await expect(sheet(page).locator('#meter')).toContainText('134 MB of 8.0 GB used');
+  await expect(sheet(page).locator('#meter')).toContainText('The app stops at 8.0 GB so the free 10.0 GB is never reached.');
+  await expect(sheet(page).locator('#meter')).toContainText(/Uploads this month: \d+ of 500,000 storage steps\./);
   await expect(sheet(page).locator('#meter')).toContainText('1 file');
   await sheet(page).locator('#meter').scrollIntoViewIfNeeded();
   await shot(page, 'settings-storage');

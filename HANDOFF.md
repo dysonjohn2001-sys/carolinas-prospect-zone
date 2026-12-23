@@ -158,8 +158,17 @@ Plan: [docs/plans/sprint-3.plan.md](docs/plans/sprint-3.plan.md). Evidence:
 - **Consent.** No file of a player is stored until one of that player's
   guardians agrees (`PUT …/consent`). Taking it back deletes that player's
   files. The upload screen asks; Settings shows it and can take it back.
-- **The pool.** 9 GB in all, 6 GB of it for originals. `makeRoom()` removes the
-  oldest unstarred original or refuses. Originals live 60 days; 5 stars a player.
+- **The pool, and never reaching the free 10 GB.** Sizes are in the gigabytes
+  Cloudflare bills in (1 GB = 1e9 bytes). 8 GB in all, 5 GB of it for
+  originals. `makeRoom()` only frees room (oldest unstarred original first);
+  the ceilings are enforced by **one conditional insert in `start()`**, so
+  simultaneous uploads cannot overshoot. `audit()` runs nightly inside
+  `housekeeping()`: it lists the bucket, removes objects no row owns, records
+  the real size and the bytes that are not files (backups, counted against the
+  pool), and sets or clears `storage_lock` at 9 GB. Write operations are
+  counted per month in `kept_values` (`ops_a:YYYY-MM`) and stop at 500,000.
+  Originals live 60 days; 5 stars a player. The plan's section "Staying under
+  the free 10 GB" has the reasoning and Cloudflare's billing rules.
 - **Daily timer** (`scheduled` in `api/src/index.js`, 08:17 UTC):
   `housekeeping()` retires originals, clears week-old unfinished uploads and
   expired links and sign-in rows, and writes a weekly JSON backup of the team's
@@ -203,6 +212,8 @@ Plan: [docs/plans/sprint-3.plan.md](docs/plans/sprint-3.plan.md). Evidence:
 | The live privacy page promised that a guardian would be asked before a child's clip is stored, and the first build of Sprint 3 did not ask. It was caught only when the page was re-read to update it. | Consent is a server rule (`consents` table, checked in `start()`) with a screen in front of it. | Read the privacy page and the terms in the **plan** step of any sprint that changes what is collected or stored, and list their promises as requirements. |
 | A test of "resume while still offline" hung: it asked to resume twice within one tick, and the second ask was ignored because the first had not failed yet. | The test waits for the second "no connection" report. | When a test drives a state machine, wait on the state it reports, not on a timer or on the last value seen. |
 | A 64 MB test file finished uploading before the test could pause it, cut the connection and reload. | 128 MB, with each part slowed slightly. | Size a mid-flight test by counting the steps it needs, not by guessing. |
+| The first storage ceiling was 9 "GB" counted as 9 × 1024³ bytes, which is 9.66 of the gigabytes Cloudflare bills in: a third of the headroom it claimed. Its check was also two steps (read the total, then insert), so two uploads starting together could both pass. | Ceilings are decimal and lower (8, 5, lock at 9), and one statement checks and takes the room. | State a limit in the unit of whoever enforces or bills it. A limit that is read and then acted on in two steps is not a limit under load. |
+| Two Worker tests failed now and then with a broken connection: each sent a 10 MiB body to a route that refuses before reading it. | The refusal cases send a few bytes. | When a test expects an early refusal, send a small body. |
 | `eslint.config.js` cannot be edited in the build session, and it had no entry for Worker code or `.mjs` test files. | Worker files declare their globals in a comment; the test server is a `.js` file. | Fold both into the lint config the next time it can be edited. |
 
 ## Privacy page and terms of service (2026-12-23)
@@ -224,7 +235,10 @@ Plan: [docs/plans/sprint-3.plan.md](docs/plans/sprint-3.plan.md). Evidence:
 ## Known limits of Sprint 3
 
 - **R2 is not turned on.** Nothing here has run against real R2, only
-  Miniflare's local bucket.
+  Miniflare's local bucket. That includes the nightly check: confirm on the
+  first night that the bucket size it records matches the dashboard.
+- R2 has no spending cap. The app's safeguards and a budget alert email are
+  what stand between a fault and a charge.
 - **Not run on an iPhone.** Making the small copy, picking a file from Photos
   and background behavior all differ in Safari.
 - A web page cannot keep hold of a file across a reload, so finishing an
