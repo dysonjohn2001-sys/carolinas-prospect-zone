@@ -30,7 +30,7 @@ export function videoDetail(id){
   const inD=list('drills').filter(d=>(d.videoIds||[]).includes(id)),inW=list('workouts').filter(w=>(w.videoIds||[]).includes(id)),inG=list('goals').filter(g=>(g.videoIds||[]).includes(id));
   s.body.innerHTML=`<div class="vrow">${thumb(v)}<div><h3 style="font-size:26px">${esc(v.title||'Untitled video')}</h3><div class="muted">${esc([v.creator,PLAT[v.platform]?.[1]].filter(Boolean).join(' · '))}</div></div></div>
   ${v.unavailable?'<p class="pill skipped" style="margin-top:10px">Marked unavailable — replace the link below</p>':''}
-  <div style="margin:14px 0">${h?`<a class="btn p big" href="${h}" target="_blank" rel="noopener">Open video ↗</a>`:`<div class="card small">Link (not https, so open it by copying): ${esc(v.url)}</div>`}<div class="small muted" style="margin-top:6px">Videos open in YouTube or your browser — they can't play inside this app.</div></div>
+  <div style="margin:14px 0">${h?`<a class="btn p big" href="${h}" target="_blank" rel="noopener">Open video</a>`:`<div class="card small">Link (not https, so open it by copying): ${esc(v.url)}</div>`}<div class="small muted" style="margin-top:6px">Videos open in YouTube or your browser — they can't play inside this app.</div></div>
   <div class="fl">Status</div>${chips('vstatus',VST,[v.status||'towatch'])}
   ${kv('Category',CATN[v.category])}${kv('Tags',(v.tags||[]).join(', '))}${kv('Skill or issue it addresses',v.addresses)}${kv('Why it was recommended for your player',v.why)}${kv('Coaching cues',v.cues)}
   ${st.length?`<div class="kv"><b>Timestamps</b>${st.map(x=>{const l=x.s!=null?stampLink(v,x.s):null;return `<div>${l?`<a href="${esc(l)}" target="_blank" rel="noopener">${fmtSecs(x.s)}</a> ${esc(x.label)}`:esc(x.raw||x.label)}</div>`}).join('')}</div>`:''}
@@ -62,8 +62,8 @@ export function videoEditor(src,o={}){
  <div class="fl">Status</div>${chips('status',VST,[v.status||'towatch'])}
  <div class="savebar"><button class="btn p big" type="submit">Save video</button></div></form>`,{sticky:true,focus:isNew&&!o.url});
  const f=$('form',sh.body);const ui=$('#ui',f);
- const check=()=>{const p=parseUrl(val(f,'url'));if(!val(f,'url')){ui.textContent='';return}if(!p){ui.innerHTML='<span style="color:var(--err)">That doesn\'t look like a web link.</span>';return}
-  const d=dupOf(p.key,v.id);ui.innerHTML=`Detected: ${esc(PLAT[p.platform][1])}${p.start?' · starts at '+fmtSecs(p.start):''}${d?`<br><b style="color:var(--warn)">Already in your library as “${esc(d.title||d.url)}”.</b>`:''}<br>Titles can't be fetched automatically here — type it in.`};
+ const check=()=>{const p=parseUrl(val(f,'url'));if(!val(f,'url')){ui.textContent='';return}if(!p){ui.innerHTML='<span style="color:var(--amber-text)">That doesn\'t look like a web link.</span>';return}
+  const d=dupOf(p.key,v.id);ui.innerHTML=`Detected: ${esc(PLAT[p.platform][1])}${p.start?' · starts at '+fmtSecs(p.start):''}${d?`<br><b style="color:var(--amber-text)">Already in your library as “${esc(d.title||d.url)}”.</b>`:''}<br>Titles can't be fetched automatically here — type it in.`};
  $('[name=url]',f).addEventListener('input',check);check();
  f.addEventListener('submit',async e=>{e.preventDefault();
   const p=parseUrl(val(f,'url'));if(!p){toast('Paste a valid link (starting with https://).','warn');return}
@@ -95,7 +95,7 @@ export function batchImport(){
    else if(cur&&line.trim())cur.notes.push(line.trim().replace(/^[-•*]\s*/,''));}
   const seen=new Set();rows.forEach(r=>{r.dup=dupOf(r.p.key);r.inBatch=seen.has(r.p.key);seen.add(r.p.key);r.on=!r.dup&&!r.inBatch});
   drawPrev()});
- function drawPrev(){$('#prev',sh.body).innerHTML=rows.length?`<div class="sec"><h2>${rows.length} found</h2></div>${rows.map((r,i)=>`<div class="prev ${r.dup||r.inBatch?'dup':''}"><label class="row" style="gap:10px;font-weight:700"><input type="checkbox" data-i="${i}" ${r.on?'checked':''} style="width:24px;height:24px"> Import</label><input data-t="${i}" value="${esc(r.title)}" placeholder="Title" style="margin:8px 0" aria-label="Title"><div class="small muted" style="overflow-wrap:anywhere">${esc(r.p.url)}</div>${r.notes.length?`<div class="small" style="margin-top:4px">${esc(r.notes.join(' / '))}</div>`:''}${r.dup?`<div class="small" style="color:var(--warn);font-weight:700">Already saved as “${esc(r.dup.title||r.dup.url)}”</div>`:''}${r.inBatch?'<div class="small" style="color:var(--warn);font-weight:700">Duplicate inside this batch</div>':''}</div>`).join('')}<button class="btn p big" data-imp="1">Import selected</button><div id="ip" class="small muted" style="margin-top:8px"></div>`:'<div class="empty">No links found. Make sure each link starts with http.</div>'}
+ function drawPrev(){$('#prev',sh.body).innerHTML=rows.length?`<div class="sec"><h2>${rows.length} found</h2></div>${rows.map((r,i)=>`<div class="prev ${r.dup||r.inBatch?'dup':''}"><label class="row" style="gap:10px;font-weight:700"><input type="checkbox" data-i="${i}" ${r.on?'checked':''} style="width:24px;height:24px"> Import</label><input data-t="${i}" value="${esc(r.title)}" placeholder="Title" style="margin:8px 0" aria-label="Title"><div class="small muted" style="overflow-wrap:anywhere">${esc(r.p.url)}</div>${r.notes.length?`<div class="small" style="margin-top:4px">${esc(r.notes.join(' / '))}</div>`:''}${r.dup?`<div class="small" style="color:var(--amber-text);font-weight:700">Already saved as “${esc(r.dup.title||r.dup.url)}”</div>`:''}${r.inBatch?'<div class="small" style="color:var(--amber-text);font-weight:700">Duplicate inside this batch</div>':''}</div>`).join('')}<button class="btn p big" data-imp="1">Import selected</button><div id="ip" class="small muted" style="margin-top:8px"></div>`:'<div class="empty">No links found. Make sure each link starts with http.</div>'}
  sh.body.addEventListener('change',e=>{if(e.target.dataset.i!=null)rows[+e.target.dataset.i].on=e.target.checked});
  sh.body.addEventListener('input',e=>{if(e.target.dataset.t!=null)rows[+e.target.dataset.t].title=e.target.value});
  sh.body.addEventListener('click',async e=>{if(!e.target.closest('[data-imp]'))return;const go=rows.filter(r=>r.on);if(!go.length){toast('Nothing selected.','warn');return}
@@ -103,7 +103,7 @@ export function batchImport(){
   for(const r of go){$('#ip',sh.body).textContent=`Importing ${ok+1} of ${go.length}…`;
    const doc={url:r.p.url,platform:r.p.platform,vid:r.p.vid,start:r.p.start,key:r.p.key,title:r.title,creator:'',category:cat,tags:[],addresses:'',why:'',cues:'',stamps:'',notes:r.notes.join('\n'),recommendedBy:by,dateAdded:todayStr(),status:'towatch',createdAt:nowISO(),updatedAt:nowISO()};
    const res=await save('videos',uid(),doc,'Imported');if(!res){$('#ip',sh.body).textContent=`Stopped after ${ok} of ${go.length}. Fix the connection and import the rest.`;b.disabled=false;return}ok++}
-  toast(`Imported ${ok} video${ok>1?'s':''} ✓`);closeSheet(sh)});
+  toast(`Imported ${ok} video${ok>1?'s':''}`);closeSheet(sh)});
 }
 export async function videoTo(vid,type){
  const items=type==='drills'?list('drills').sort((a,b)=>a.name.localeCompare(b.name)):type==='goals'?list('goals'):list('workouts').sort((a,b)=>byDate(b,a)).slice(0,60);

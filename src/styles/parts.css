@@ -339,6 +339,136 @@
 .cz-center {
   text-align: center;
 }
+
+/* Tag: a small pill. Gold only for a warning, and the words always say what it means. */
+.cz-tag {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--sky);
+  color: var(--ink);
+  font: 800 12.5px/1.4 var(--font-body);
+}
+.cz-tag.is-warn {
+  background: var(--gold);
+}
+
+/* Stat tiles: three across, a label over a number. One per screen may be the headline. */
+.cz-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cz-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 6px;
+  border-radius: 20px;
+  background: var(--paper);
+  text-align: center;
+}
+.cz-tile b {
+  font: 700 28px/1.05 var(--font-display);
+}
+.cz-tile.is-headline {
+  background: var(--blue);
+}
+.cz-tile.is-headline .cz-label {
+  color: var(--ink);
+}
+
+/* A button that is only an icon. It always carries a spoken label. */
+.cz-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: var(--outline);
+  border-radius: var(--r-chip);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* Hero panel: the diamond at left, where the runner is at right. One per screen, on Today only. */
+.cz-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: var(--outline);
+  border-radius: var(--r-panel);
+  background: var(--blue);
+  color: var(--ink);
+}
+.cz-hero__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.cz-hero__status {
+  font: 700 26px/1.05 var(--font-display);
+}
+.cz-hero__count {
+  font: 800 15px/1.3 var(--font-body);
+}
+.cz-hero__help,
+.cz-hero__runs {
+  font: 700 13px/1.35 var(--font-body);
+}
+.cz-diamond {
+  flex: none;
+  width: 150px;
+  height: 150px;
+}
+@media (min-width: 400px) {
+  .cz-diamond {
+    width: 180px;
+    height: 180px;
+  }
+}
+.cz-infield {
+  fill: var(--blue-soft);
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.cz-base,
+.cz-home {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.cz-base.is-passed,
+.cz-home.is-passed {
+  fill: var(--ink);
+}
+.cz-runner {
+  transition: transform 0.35s ease;
+}
+.cz-runner circle {
+  fill: var(--gold);
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+/* Five places: a recorded exception to the four-place rule until the Sprint 5 navigation map. */
+.cz-nav--five {
+  left: 10px;
+  right: 10px;
+  gap: 2px;
+  padding: 6px;
+}
+.cz-nav--five button {
+  padding: 4px 2px;
+  font-size: 14px;
+}
 .cz-btn[disabled],
 .cz-link[disabled] {
   cursor: default;
@@ -350,4 +480,39 @@
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Fix panel: the one thing to fix in a review. One per review. */
+.cz-fix {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: var(--r-chip);
+  background: var(--gold-soft);
+}
+.cz-fix .cz-label {
+  color: var(--amber-text);
+}
+.cz-fix__text {
+  font: 600 22px/1.2 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+/* A short list of names and counts, such as what a backup holds. */
+.cz-counts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+.cz-counts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cz-counts dt {
+  font: 700 15px/1.4 var(--font-body);
+}
+.cz-counts dd {
+  margin: 0;
+  font: 800 15px/1.4 var(--font-body);
 }

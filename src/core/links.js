@@ -25,7 +25,7 @@ export function parseUrl(raw){
  return {url:u.href,host,platform,vid,start,key};
 }
 export const PLAT={youtube:['yt','YouTube'],vimeo:['vimeo','Vimeo'],instagram:['ig','Instagram'],tiktok:['tt','TikTok'],facebook:['','Facebook'],x:['tt','X'],hudl:['','Hudl'],course:['','Course'],other:['','Link']};
-export const thumb=v=>{const p=PLAT[v.platform]||PLAT.other;return `<div class="vthumb ${p[0]}" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="#fff"/></svg><span style="position:absolute;bottom:5px;left:0;right:0">${esc(p[1])}</span></div>`};
+export const thumb=v=>{const p=PLAT[v.platform]||PLAT.other;return `<div class="vthumb ${p[0]}" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><span style="position:absolute;bottom:5px;left:0;right:0">${esc(p[1])}</span></div>`};
 const secs=t=>{const p=t.split(':').map(Number);return p.reduce((a,b)=>a*60+b,0)};
 export const fmtSecs=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 export function stampLink(v,s){if(v.platform==='youtube'&&v.vid)return `https://www.youtube.com/watch?v=${encodeURIComponent(v.vid)}&t=${s}s`;if(v.platform==='vimeo'&&v.vid)return `https://vimeo.com/${encodeURIComponent(v.vid)}#t=${s}s`;return null}

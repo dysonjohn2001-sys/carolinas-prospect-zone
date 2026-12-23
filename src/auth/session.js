@@ -59,20 +59,27 @@ export function createSession(apiUrl) {
   const clear = () => set('localStorage', SESSION_KEY, null);
 
   /* Rejects with `status` when the server answered and without one when the network failed. */
-  async function call(method, path, body) {
+  const call = (method, path, body) =>
+    send(method, path, body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  /* One part of a file upload: the bytes as they are. `signal` stops it when the person pauses or cancels. */
+  const put = (path, blob, { signal } = {}) => send('PUT', path, { headers: { 'content-type': 'application/octet-stream' }, body: blob, signal });
+
+  async function send(method, path, { headers = {}, body, signal } = {}) {
     const t = token();
     let res;
     try {
       res = await fetch(base + String(path).replace(/^\/+/, ''), {
         method,
-        headers: { ...(t ? { authorization: 'Bearer ' + t } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { ...(t ? { authorization: 'Bearer ' + t } : {}), ...headers },
+        body,
+        signal,
         cache: 'no-store',
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
       });
     } catch {
-      throw Object.assign(new Error('no connection'), { code: 'unavailable' });
+      throw Object.assign(new Error('no connection'), { code: signal && signal.aborted ? 'aborted' : 'unavailable' });
     }
     let data = null;
     try {
@@ -145,6 +152,7 @@ export function createSession(apiUrl) {
     start,
     finish,
     signOut,
+    put,
     clear,
     signedIn: () => !!token(),
     pendingInvite: () => get('sessionStorage', INVITE_KEY),

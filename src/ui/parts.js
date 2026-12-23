@@ -3,8 +3,9 @@
  * Styles are in src/styles/parts.css. Every piece of text passed in is escaped
  * here; only `body` and `right` take ready-made HTML, built from these parts.
  *
- * New screens are built from these. Existing screens move onto them in Sprint 2.
+ * Every screen is built from these.
  */
+import { runnerStop } from '../core/diamond.js';
 import { esc } from '../core/dom.js';
 
 const ATTR_NAME = /^(data|aria)-[a-z][a-z0-9-]*$|^(id|name|value|title|disabled|maxlength|autocomplete|autocapitalize|inputmode)$/;
@@ -73,6 +74,72 @@ export function noticeCard({ text, body = '' }) {
 export function loadingCard({ label = 'Loading', lines = 2 } = {}) {
   const n = Math.max(1, Math.min(6, lines));
   return `<section class="cz-card" role="status" aria-label="${esc(label)}"><span class="cz-block cz-block--title"></span>${'<span class="cz-block"></span>'.repeat(n - 1)}<span class="cz-block cz-block--short"></span></section>`;
+}
+
+/* A slim gold strip under the header: one short sentence, such as the offline notice. */
+export function strip(text) {
+  return `<p class="cz-strip" role="status">${esc(text)}</p>`;
+}
+
+/* A small pill. Gold only for a warning; the words always say what the color means. */
+export function tag({ label, warn = false }) {
+  return `<span class="cz-tag${warn ? ' is-warn' : ''}">${esc(label)}</span>`;
+}
+
+/* A label over a number. At most one tile on a screen is the headline. */
+export function statTile({ label, value, headline = false }) {
+  return `<div class="cz-tile${headline ? ' is-headline' : ''}"><span class="cz-label">${esc(label)}</span><b>${esc(value)}</b></div>`;
+}
+
+/* A button that shows only a line icon. `label` is what a screen reader says; `icon` is SVG made here, not by a caller's data. */
+export function iconButton({ label, icon, attrs }) {
+  return `<button type="button" class="cz-icon" aria-label="${esc(label)}"${attrText(attrs)}>${icon}</button>`;
+}
+
+export const ICONS = {
+  gear: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
+  back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  next: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  close: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  tick: TICK,
+};
+
+/*
+ * The diamond (UIDESIGN.md section 5): one image with a spoken label. A passed
+ * base is filled; the runner is the gold circle. With nothing assigned there
+ * is no runner and `empty` says why ("Rest day").
+ */
+const STOPS = [
+  [90, 150],
+  [150, 90],
+  [90, 30],
+  [30, 90],
+  [60, 120],
+  [90, 150],
+];
+const SPOKEN = ['Runner: at bat.', 'Runner: on first.', 'Runner: on second.', 'Runner: on third.', 'Runner: heading home.', 'Run scored!'];
+export function diamond({ done = 0, total = 0, empty = 'Nothing assigned today' } = {}) {
+  const { stop } = runnerStop(done, total);
+  const spoken = stop === null ? `${empty}.` : SPOKEN[stop];
+  const passed = (n) => (stop !== null && stop > n ? ' is-passed' : '');
+  const base = (n, [x, y]) => `<rect class="cz-base${passed(n)}" x="${x - 9}" y="${y - 9}" width="18" height="18" rx="3" transform="rotate(45 ${x} ${y})"/>`;
+  const runner = stop === null ? '' : `<g class="cz-runner" style="transform:translate(${STOPS[stop][0]}px,${STOPS[stop][1]}px)"><circle r="11"/></g>`;
+  return (
+    `<svg class="cz-diamond" viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Baseball diamond. ${esc(spoken)}" data-stop="${stop === null ? '' : stop}">` +
+    `<path class="cz-infield" d="M90 150L150 90 90 30 30 90z"/>` +
+    base(1, STOPS[1]) +
+    base(2, STOPS[2]) +
+    base(3, STOPS[3]) +
+    `<path class="cz-home${stop === 5 ? ' is-passed' : ''}" d="M80 144h20v8l-10 9-10-9z"/>` +
+    runner +
+    `</svg>`
+  );
+}
+
+/* The one hero on Today: the diamond at left, where the runner is and what is left at right. */
+export function heroPanel({ diamond: picture, status, count = '', help = '', runs = '' }) {
+  const line = (cls, text) => (text ? `<p class="cz-hero__${cls}">${esc(text)}</p>` : '');
+  return `<section class="cz-hero">${picture}<div class="cz-hero__text"><p class="cz-hero__status">${esc(status)}</p>${line('count', count)}${line('help', help)}${line('runs', runs)}</div></section>`;
 }
 
 /* Floating nav bar: three or four places, never more. */

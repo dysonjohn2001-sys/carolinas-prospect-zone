@@ -4,8 +4,10 @@ import { demoReviewer } from './coach/demo-reviewer.js';
 import { COLLS } from './core/constants.js';
 import { S } from './core/state.js';
 import { errMsg } from './core/toast.js';
+import { ls } from './core/util.js';
 import { createApiStore } from './store/api-store.js';
-import { createDemoFiles } from './store/demo-files.js';
+import { createFileStore } from './store/file-store.js';
+import { createLastSeen } from './store/last-seen.js';
 import { startDemo } from './store/demo.js';
 import { browserDownloads } from './store/downloads.js';
 import { pend, scopePend } from './store/pending.js';
@@ -13,6 +15,7 @@ import { P, db, setScope, setServices } from './store/services.js';
 import { updSync } from './store/sync.js';
 import { retryPend } from './store/writes.js';
 import { hideGate, showGate } from './views/gate.js';
+import { redrawFiles } from './views/clips.js';
 import { render, schedule } from './views/render.js';
 
 /* Each view registers itself with the view registry when it loads. */
@@ -38,6 +41,38 @@ if (TEAM_MODE) {
 }
 render();
 updSync();
+
+/* The offline shell: the site's own files, kept by a service worker in the built site. */
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch((e) => console.error('The offline shell could not start', e));
+}
+
+/* The slim gold tag under the header. Shown when the network fails, hidden when it answers. */
+const ME_KEY = 'cpz-me';
+function setOffline(off) {
+  const tag = document.getElementById('offline');
+  if (tag) tag.hidden = !off;
+  if (!off && S.slow) {
+    S.slow = false;
+    updSync();
+  }
+}
+/* Everything this device kept about the signed-in account: the "who am I" answer and each collection's last answer. */
+function forgetAccount() {
+  try {
+    localStorage.removeItem(ME_KEY);
+  } catch {
+    /* nothing kept */
+  }
+  createLastSeen(localStorage, ':').clearAll();
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('cpz-upload:'))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* nothing kept */
+  }
+}
 
 /* Connect the services and listen to every collection. The screens redraw on each snapshot. */
 function open(services) {
@@ -115,6 +150,7 @@ const SIGNIN_PROBLEMS = {
 async function teamMode() {
   const session = createSession(API_URL);
   const signOut = async () => {
+    forgetAccount();
     await session.signOut();
     location.replace(appUrl());
   };
@@ -142,10 +178,19 @@ async function teamMode() {
           inviteProblem = e.message;
         }
       }
+      ls.set(ME_KEY, me);
+      /* The server has answered: drop the device's copy of any player this account can no longer use. */
+      createLastSeen(localStorage, ':').keepOnly(me.teams.flatMap((t) => t.players.map((p) => `${t.id}:${p.id}`)));
     } catch (e) {
-      if (e.status === 401) return gate('signin', { notice: 'Your sign-in ended. Please sign in again.' });
-      if (!e.status) return gate('error', { offline: true, message: "Can't reach your team's storage right now." });
-      return gate('error', { message: e.message });
+      if (e.status === 401) {
+        forgetAccount();
+        return gate('signin', { notice: 'Your sign-in ended. Please sign in again.' });
+      }
+      if (e.status) return gate('error', { message: e.message });
+      /* No connection. Open with what this device last saw, if it has seen this account before. */
+      me = ls.get(ME_KEY, null);
+      if (!me || !Array.isArray(me.teams)) return gate('error', { offline: true, message: "Can't reach your team's storage right now." });
+      setOffline(true);
     }
 
     if (me.canSetup) {
@@ -168,16 +213,20 @@ async function teamMode() {
     if (!team) return gate('noaccess', { email: me.user.email, notice: inviteProblem });
     const player = team.players[0];
 
-    let assets = null;
-    try {
-      assets = await createDemoFiles();
-    } catch (e) {
-      console.error('Could not start clip storage on this device', e);
-    }
+    /* Clips and photos live in the team's private bucket, reached through the backend. */
+    const assets = createFileStore({ call: session.call, put: session.put, base: `v1/teams/${team.id}/players/${player.id}/files`, onChange: redrawFiles });
     setScope(`v1/teams/${team.id}/players/${player.id}/docs/`);
     scopePend(`cpz-pend:${team.id}:${player.id}`);
-    const store = createApiStore({ request: session.call, onAuthLost: () => location.reload() });
-    S.account = { email: me.user.email, team: team.name, role: team.role, player: player.firstName, signOut };
+    const store = createApiStore({
+      request: session.call,
+      cache: createLastSeen(localStorage, `${team.id}:${player.id}`),
+      onOffline: setOffline,
+      onAuthLost: () => {
+        forgetAccount();
+        location.reload();
+      },
+    });
+    S.account = { email: me.user.email, team: team.name, teamId: team.id, scope: `${team.id}:${player.id}`, role: team.role, player: player.firstName, signOut };
     hideGate();
     open({ db: store, assets, dl: browserDownloads, reviewer: demoReviewer });
 
@@ -186,7 +235,11 @@ async function teamMode() {
       if (!document.hidden) store.refresh();
     };
     document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('online', refresh);
+    window.addEventListener('online', async () => {
+      await store.refresh();
+      retryPend();
+    });
+    window.addEventListener('offline', () => setOffline(true));
     setInterval(refresh, 5 * 60 * 1000);
   }
 }
